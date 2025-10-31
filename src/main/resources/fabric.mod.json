@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "clay-mod",
+  "version": "${version}",
+  "name": "Clay Mod",
+  "description": "A Fabric mod that uses Rust + Clay for UI rendering",
+  "authors": [
+    "You"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/clay-mod/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.claymod.ClayMod"
+    ]
+  },
+  "mixins": [
+    "clay-mod.mixins.json"
+  ],
+  "accessWidener": "clay-mod.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "~1.21.10",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

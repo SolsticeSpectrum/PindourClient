@@ -1,0 +1,11 @@
+[package]
+name = "clay_native"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = { git = "https://github.com/jni-rs/jni-rs.git" }
+clay-layout = "0.4"
