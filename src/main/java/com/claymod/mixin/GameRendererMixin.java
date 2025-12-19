@@ -1,7 +1,6 @@
 package com.claymod.mixin;
 
 import com.claymod.ClayUIManager;
-import com.claymod.ClayUtils;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.RenderTickCounter;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,11 +14,6 @@ public class GameRendererMixin {
     private void onRenderAfterGui(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
         ClayUIManager manager = ClayUIManager.getInstance();
         if (!manager.isVisible()) return;
-
-        ClayUtils.unscaledProjection();
-
         manager.render();
-
-        ClayUtils.scaledProjection();
     }
 }

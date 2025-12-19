@@ -1,183 +1,199 @@
-use jni::EnvUnowned;
-use jni::objects::{JClass, JFloatArray};
-use jni::sys::{jint, jlong};
-use clay_layout::{fixed, Clay, Declaration, math::Dimensions};
-use std::collections::HashMap;
-use std::cell::RefCell;
+mod ui;
 
-thread_local! {
-    static CMDS: RefCell<HashMap<i64, Vec<Cmd>>> = RefCell::new(HashMap::new());
-}
-
-#[derive(Clone)]
-struct Cmd {
-    bbox: (f32, f32, f32, f32),
-    cmd_type: u8,
-    r: f32, g: f32, b: f32, a: f32,
-    rtl: f32, rtr: f32, rbl: f32, rbr: f32,
-}
+use clay_layout::{Clay, math::{Dimensions, Vector2}};
+use robusta_jni::bridge;
+use robusta_jni::convert::{Signature, TryIntoJavaValue};
+use robusta_jni::jni::{JNIEnv, errors::Result as JniResult, objects::{JObject, JValue}};
+use ui::{TextMeasureState, UiState};
 
 struct Instance {
     clay: Clay,
+    ui_state: UiState,
 }
 
-#[no_mangle]
-pub extern "system" fn Java_com_claymod_ClayRenderer_nativeInit<'local>(
-    mut unowned_env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    width: jint,
-    height: jint,
-) -> jlong {
-    unowned_env.with_env(|_| -> jni::errors::Result<_> {
-        let clay = Clay::new(Dimensions::new(width as f32, height as f32));
-        Ok(Box::into_raw(Box::new(Instance { clay })) as jlong)
-    }).resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+#[derive(Clone)]
+struct RenderCmd {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    a: f32,
+    rtl: f32,
+    rtr: f32,
+    rbl: f32,
+    rbr: f32,
+    bl: f32,
+    br: f32,
+    bt: f32,
+    bb: f32,
+    cmd_type: u8,
+    text: String,
+    font_id: u16,
+    font_size: u16,
+    letter_spacing: u16,
+    line_height: u16,
+    image_id: i32,
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_com_claymod_ClayRenderer_nativeRenderAndGetCommands<'local>(
-    mut unowned_env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    instance_ptr: jlong,
-) -> jint {
-    unowned_env.with_env(|_| -> jni::errors::Result<_> {
-        let inst = &mut *(instance_ptr as *mut Instance);
-        let mut clay = inst.clay.begin::<(), ()>();
+impl Signature for RenderCmd {
+    const SIG_TYPE: &'static str = "Lcom/claymod/ClayRenderCmd;";
+}
 
-        use clay_layout::{grow, layout::{Padding, LayoutDirection}};
-        let light = (224, 215, 210).into();
-        let red = (168, 66, 28).into();
-        let orange = (225, 138, 50).into();
+impl<'env> TryIntoJavaValue<'env> for RenderCmd {
+    type Target = JObject<'env>;
 
-        clay.with(&Declaration::new()
-            .id(clay.id("OuterContainer"))
-            .layout()
-                .width(grow!())
-                .height(grow!())
-                .padding(Padding::all(16))
-                .child_gap(16)
-                .end()
-            .background_color((250, 250, 255).into()), |clay| {
+    fn try_into(self, env: &JNIEnv<'env>) -> JniResult<Self::Target> {
+        let jtext = env.new_string(self.text)?;
+        let obj = env.new_object(
+            "com/claymod/ClayRenderCmd",
+            "(FFFFFFFFFFFFFFFFILjava/lang/String;IIIII)V",
+            &[
+                JValue::Float(self.x),
+                JValue::Float(self.y),
+                JValue::Float(self.w),
+                JValue::Float(self.h),
+                JValue::Float(self.r),
+                JValue::Float(self.g),
+                JValue::Float(self.b),
+                JValue::Float(self.a),
+                JValue::Float(self.rtl),
+                JValue::Float(self.rtr),
+                JValue::Float(self.rbl),
+                JValue::Float(self.rbr),
+                JValue::Float(self.bl),
+                JValue::Float(self.br),
+                JValue::Float(self.bt),
+                JValue::Float(self.bb),
+                JValue::Int(self.cmd_type as i32),
+                JValue::Object(JObject::from(jtext)),
+                JValue::Int(self.font_id as i32),
+                JValue::Int(self.font_size as i32),
+                JValue::Int(self.letter_spacing as i32),
+                JValue::Int(self.line_height as i32),
+                JValue::Int(self.image_id),
+            ],
+        )?;
 
-            clay.with(&Declaration::new()
-                .id(clay.id("SideBar"))
-                .layout()
-                    .direction(LayoutDirection::TopToBottom)
-                    .width(fixed!(300.))
-                    .height(grow!())
-                    .padding(Padding::all(16))
-                    .child_gap(16)
-                    .end()
-                .background_color(light), |clay| {
+        Ok(obj)
+    }
+}
 
-                clay.with(&Declaration::new()
-                    .id(clay.id("ProfilePictureOuter"))
-                    .layout()
-                        .width(grow!())
-                        .padding(Padding::all(16))
-                        .child_gap(16)
-                        .end()
-                    .background_color(red), |clay| {
+#[bridge]
+mod jni {
+    use super::*;
 
-                    clay.with(&Declaration::new()
-                        .id(clay.id("ProfilePicture"))
-                        .layout()
-                            .width(fixed!(60.))
-                            .height(fixed!(60.))
-                            .end()
-                        .background_color((100, 100, 100).into()), |_| {});
+    #[derive(Signature)]
+    #[package(com.claymod)]
+    struct ClayRenderer;
 
-                    clay.with(&Declaration::new()
-                        .id(clay.id("TitleText"))
-                        .layout()
-                            .width(grow!())
-                            .height(fixed!(24.))
-                            .end()
-                        .background_color((255, 255, 255).into()), |_| {});
-                });
-
-                for i in 0..5 {
-                    clay.with(&Declaration::new()
-                        .id(clay.id(&format!("SidebarItem{}", i)))
-                        .layout()
-                            .width(grow!())
-                            .height(fixed!(50.))
-                            .end()
-                        .background_color(orange), |_| {});
-                }
+    impl ClayRenderer {
+        pub extern "jni" fn nativeInit(width: i32, height: i32) -> i64 {
+            let mut clay = Clay::new(Dimensions::new(width as f32, height as f32));
+            let measure_state = TextMeasureState::new();
+            clay.set_measure_text_function_user_data(measure_state, |text, config, state| {
+                state.measurer.measure(text, config)
             });
+            let ui_state = UiState::default();
+            Box::into_raw(Box::new(Instance { clay, ui_state })) as i64
+        }
 
-            clay.with(&Declaration::new()
-                .id(clay.id("MainContent"))
-                .layout()
-                    .width(grow!())
-                    .height(grow!())
-                    .end()
-                .background_color(light), |_| {});
-        });
+        pub extern "jni" fn nativeRenderAndGetCommands(
+            instance_ptr: i64,
+            width: i32,
+            height: i32,
+            mouse_x: f32,
+            mouse_y: f32,
+            mouse_down: bool,
+            scroll_x: f32,
+            scroll_y: f32,
+            delta_time: f32,
+        ) -> Vec<RenderCmd> {
+            let inst = unsafe { &mut *(instance_ptr as *mut Instance) };
+            inst.clay.set_layout_dimensions(Dimensions::new(width as f32, height as f32));
+            inst.clay.pointer_state(Vector2::new(mouse_x, mouse_y), mouse_down);
+            inst.clay.update_scroll_containers(true, Vector2::new(scroll_x, scroll_y), delta_time);
 
-        let commands = clay.end();
+            let mut clay = inst.clay.begin::<ui::ImageAsset, ()>();
+            ui::build_ui(&mut clay, &inst.ui_state);
 
-        let cmds: Vec<Cmd> = commands.map(|cmd| {
-            let (cmd_type, color, corner_radii) = match &cmd.config {
-                clay_layout::render_commands::RenderCommandConfig::Rectangle(rect) => {
-                    (1u8, rect.color, rect.corner_radii.clone())
-                },
-                clay_layout::render_commands::RenderCommandConfig::Border(border) => {
-                    (2u8, border.color, border.corner_radii.clone())
-                },
-                _ => (0u8, clay_layout::Color::rgb(0., 0., 0.), clay_layout::render_commands::CornerRadii {
-                    top_left: 0., top_right: 0., bottom_left: 0., bottom_right: 0.
-                })
-            };
+            let commands = clay.end();
 
-            Cmd {
-                bbox: (cmd.bounding_box.x, cmd.bounding_box.y, cmd.bounding_box.width, cmd.bounding_box.height),
-                cmd_type,
-                r: color.r / 255.0, g: color.g / 255.0, b: color.b / 255.0, a: color.a / 255.0,
-                rtl: corner_radii.top_left, rtr: corner_radii.top_right,
-                rbl: corner_radii.bottom_left, rbr: corner_radii.bottom_right,
-            }
-        }).collect();
+            commands.map(|cmd| {
+                let mut text = String::new();
+                let mut font_id = 0;
+                let mut font_size = 0;
+                let mut letter_spacing = 0;
+                let mut line_height = 0;
+                let mut image_id = 0;
 
-        let count = cmds.len();
-        CMDS.with(|map| map.borrow_mut().insert(instance_ptr, cmds));
-        Ok(count as jint)
-    }).resolve::<jni::errors::ThrowRuntimeExAndDefault>()
-}
+                let (cmd_type, color, corner_radii, border_widths) = match &cmd.config {
+                    clay_layout::render_commands::RenderCommandConfig::Rectangle(rect) => {
+                        (1u8, rect.color, rect.corner_radii.clone(), (0., 0., 0., 0.))
+                    }
+                    clay_layout::render_commands::RenderCommandConfig::Border(border) => {
+                        (2u8, border.color, border.corner_radii.clone(),
+                         (border.width.left as f32, border.width.right as f32, border.width.top as f32, border.width.bottom as f32))
+                    }
+                    clay_layout::render_commands::RenderCommandConfig::Text(text_cfg) => {
+                        text = text_cfg.text.to_string();
+                        font_id = text_cfg.font_id;
+                        font_size = text_cfg.font_size;
+                        letter_spacing = text_cfg.letter_spacing;
+                        line_height = text_cfg.line_height;
+                        (6u8, text_cfg.color, clay_layout::render_commands::CornerRadii { top_left: 0., top_right: 0., bottom_left: 0., bottom_right: 0. }, (0., 0., 0., 0.))
+                    }
+                    clay_layout::render_commands::RenderCommandConfig::Image(image) => {
+                        image_id = image.data.id;
+                        (3u8, image.background_color, image.corner_radii.clone(), (0., 0., 0., 0.))
+                    }
+                    clay_layout::render_commands::RenderCommandConfig::ScissorStart() => {
+                        (4u8, clay_layout::Color::rgb(0., 0., 0.),
+                         clay_layout::render_commands::CornerRadii { top_left: 0., top_right: 0., bottom_left: 0., bottom_right: 0. },
+                         (0., 0., 0., 0.))
+                    }
+                    clay_layout::render_commands::RenderCommandConfig::ScissorEnd() => {
+                        (5u8, clay_layout::Color::rgb(0., 0., 0.),
+                         clay_layout::render_commands::CornerRadii { top_left: 0., top_right: 0., bottom_left: 0., bottom_right: 0. },
+                         (0., 0., 0., 0.))
+                    }
+                    _ => (0u8, clay_layout::Color::rgb(0., 0., 0.),
+                          clay_layout::render_commands::CornerRadii { top_left: 0., top_right: 0., bottom_left: 0., bottom_right: 0. },
+                          (0., 0., 0., 0.))
+                };
 
-#[no_mangle]
-pub extern "system" fn Java_com_claymod_ClayRenderer_nativeGetCommandData<'local>(
-    mut unowned_env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    instance_ptr: jlong,
-    command_index: jint,
-    data_array: JFloatArray<'local>,
-) {
-    unowned_env.with_env(|env| -> jni::errors::Result<_> {
-        CMDS.with(|map| {
-            if let Some(c) = map.borrow().get(&instance_ptr).and_then(|v| v.get(command_index as usize)) {
-                data_array.set_region(env, 0, &[
-                    c.bbox.0, c.bbox.1, c.bbox.2, c.bbox.3,
-                    c.r, c.g, c.b, c.a,
-                    c.rtl, c.rtr, c.rbl, c.rbr,
-                    c.cmd_type as f32,
-                ])?;
-            }
-            Ok(())
-        })
-    }).resolve::<jni::errors::ThrowRuntimeExAndDefault>()
-}
+                RenderCmd {
+                    x: cmd.bounding_box.x,
+                    y: cmd.bounding_box.y,
+                    w: cmd.bounding_box.width,
+                    h: cmd.bounding_box.height,
+                    cmd_type,
+                    r: color.r / 255.0,
+                    g: color.g / 255.0,
+                    b: color.b / 255.0,
+                    a: color.a / 255.0,
+                    rtl: corner_radii.top_left,
+                    rtr: corner_radii.top_right,
+                    rbl: corner_radii.bottom_left,
+                    rbr: corner_radii.bottom_right,
+                    bl: border_widths.0,
+                    br: border_widths.1,
+                    bt: border_widths.2,
+                    bb: border_widths.3,
+                    text,
+                    font_id,
+                    font_size,
+                    letter_spacing,
+                    line_height,
+                    image_id,
+                }
+            }).collect()
+        }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_com_claymod_ClayRenderer_nativeDestroy<'local>(
-    mut unowned_env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    instance_ptr: jlong,
-) {
-    unowned_env.with_env(|_| -> jni::errors::Result<_> {
-        CMDS.with(|map| map.borrow_mut().remove(&instance_ptr));
-        let _ = Box::from_raw(instance_ptr as *mut Instance);
-        Ok(())
-    }).resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+        pub extern "jni" fn nativeDestroy(instance_ptr: i64) {
+            let _ = unsafe { Box::from_raw(instance_ptr as *mut Instance) };
+        }
+    }
 }

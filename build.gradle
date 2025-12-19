@@ -19,6 +19,12 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    def lwjglVersion = "3.3.3"
+    def lwjglNatives = System.getProperty("os.name").toLowerCase().contains("win") ? "natives-windows" :
+        (System.getProperty("os.name").toLowerCase().contains("mac") ? "natives-macos" : "natives-linux")
+
+    implementation "org.lwjgl:lwjgl-nanovg:${lwjglVersion}"
+    runtimeOnly "org.lwjgl:lwjgl-nanovg:${lwjglVersion}:${lwjglNatives}"
 }
 
 processResources {

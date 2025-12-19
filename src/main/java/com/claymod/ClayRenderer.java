@@ -5,32 +5,25 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.List;
 
 public class ClayRenderer {
     private static boolean libLoaded;
     private long instanceId = -1;
-    private final List<RenderCmd> cmds = new ArrayList<>();
 
     private static native long nativeInit(int width, int height);
-    private static native int nativeRenderAndGetCommands(long instanceId);
-    private static native void nativeGetCommandData(long instanceId, int commandIndex, float[] dataArray);
+    private static native List<ClayRenderCmd> nativeRenderAndGetCommands(
+        long instanceId,
+        int width,
+        int height,
+        float mouseX,
+        float mouseY,
+        boolean mouseDown,
+        float scrollX,
+        float scrollY,
+        float deltaTime
+    );
     private static native void nativeDestroy(long instanceId);
-
-    public static class RenderCmd {
-        public float x, y, w, h;
-        public float r, g, b, a;
-        public float rtl, rtr, rbl, rbr;
-        public int type;
-
-        public RenderCmd(float[] d) {
-            x = d[0]; y = d[1]; w = d[2]; h = d[3];
-            r = d[4]; g = d[5]; b = d[6]; a = d[7];
-            rtl = d[8]; rtr = d[9]; rbl = d[10]; rbr = d[11];
-            type = (int)d[12];
-        }
-    }
 
     public static void loadNativeLibrary() {
         if (libLoaded) return;
@@ -72,17 +65,28 @@ public class ClayRenderer {
         instanceId = nativeInit(w, h);
     }
 
-    public List<RenderCmd> updateAndGetCommands() {
-        if (instanceId == -1) return cmds;
-
-        cmds.clear();
-        int count = nativeRenderAndGetCommands(instanceId);
-        float[] data = new float[13];
-        for (int i = 0; i < count; i++) {
-            nativeGetCommandData(instanceId, i, data);
-            cmds.add(new RenderCmd(data));
-        }
-        return cmds;
+    public List<ClayRenderCmd> updateAndGetCommands(
+        int width,
+        int height,
+        float mouseX,
+        float mouseY,
+        boolean mouseDown,
+        float scrollX,
+        float scrollY,
+        float deltaTime
+    ) {
+        if (instanceId == -1) return List.of();
+        return nativeRenderAndGetCommands(
+            instanceId,
+            width,
+            height,
+            mouseX,
+            mouseY,
+            mouseDown,
+            scrollX,
+            scrollY,
+            deltaTime
+        );
     }
 
     public void destroy() {

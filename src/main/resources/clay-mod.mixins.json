@@ -7,6 +7,7 @@
   "client": [
     "GameRendererMixin",
     "KeyboardMixin",
+    "MouseMixin",
     "ProjectionMatrix2Accessor",
     "ShaderLoaderMixin"
   ],

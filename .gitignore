@@ -1,7 +1,12 @@
+.claude-flow/
+.swarm/
+.claude/
+
 .gradle/
 build/
 bin/
 run/
+target/
 
 .idea/
 *.iml
@@ -14,6 +19,7 @@ run/
 Thumbs.db
 
 *.log
+clay-jni/*.jar
 
 rust-native/target/
 rust-native/Cargo.lock
