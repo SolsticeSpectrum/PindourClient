@@ -1,34 +1,26 @@
-//! Input wrapper - access to key states via GameOptions
+//! Input wrapper - access to key states via Options
 
-use jni::JNIEnv;
-use jni::objects::JObject;
-use jni::sys::{jobject, JNIEnv as RawJNIEnv};
+use robusta_jni::jni::JNIEnv;
+use robusta_jni::jni::objects::JObject;
+use robusta_jni::jni::sys::jobject;
 
 /// Wrapper for checking input state
-pub struct Input {
-    env_ptr: *mut RawJNIEnv,
-    options_ptr: jobject,
+pub struct Input<'a> {
+    env: &'a JNIEnv<'a>,
+    obj: JObject<'a>,
 }
 
-impl Input {
-    pub fn new(env_ptr: *mut RawJNIEnv, options_ptr: jobject) -> Self {
-        Self { env_ptr, options_ptr }
-    }
-
-    fn env(&self) -> JNIEnv<'_> {
-        unsafe { JNIEnv::from_raw(self.env_ptr).expect("Invalid JNIEnv pointer") }
-    }
-
-    fn options(&self) -> JObject<'_> {
-        unsafe { JObject::from_raw(self.options_ptr) }
+impl<'a> Input<'a> {
+    pub fn new(env: &'a JNIEnv<'a>, ptr: jobject) -> Self {
+        Self {
+            env,
+            obj: JObject::from(ptr),
+        }
     }
 
     fn is_key_pressed(&self, key_field: &str) -> bool {
-        let mut env = self.env();
-        let options = self.options();
-
-        // Get the KeyBinding field
-        let key_binding = match env.get_field(&options, key_field, "Lnet/minecraft/client/option/KeyBinding;") {
+        // Get the KeyMapping field
+        let key_mapping = match self.env.get_field(self.obj, key_field, "Lnet/minecraft/client/KeyMapping;") {
             Ok(v) => match v.l() {
                 Ok(obj) => obj,
                 Err(_) => return false,
@@ -36,37 +28,37 @@ impl Input {
             Err(_) => return false,
         };
 
-        // Call isPressed() on the KeyBinding
-        env.call_method(&key_binding, "isPressed", "()Z", &[])
+        // Call isDown() on the KeyMapping
+        self.env.call_method(key_mapping, "isDown", "()Z", &[])
             .and_then(|v| v.z())
             .unwrap_or(false)
     }
 
     pub fn forward(&self) -> bool {
-        self.is_key_pressed("forwardKey")
+        self.is_key_pressed("keyUp")
     }
 
     pub fn backward(&self) -> bool {
-        self.is_key_pressed("backKey")
+        self.is_key_pressed("keyDown")
     }
 
     pub fn left(&self) -> bool {
-        self.is_key_pressed("leftKey")
+        self.is_key_pressed("keyLeft")
     }
 
     pub fn right(&self) -> bool {
-        self.is_key_pressed("rightKey")
+        self.is_key_pressed("keyRight")
     }
 
     pub fn jump(&self) -> bool {
-        self.is_key_pressed("jumpKey")
+        self.is_key_pressed("keyJump")
     }
 
     pub fn sneak(&self) -> bool {
-        self.is_key_pressed("sneakKey")
+        self.is_key_pressed("keyShift")
     }
 
     pub fn sprint(&self) -> bool {
-        self.is_key_pressed("sprintKey")
+        self.is_key_pressed("keySprint")
     }
 }

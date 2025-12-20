@@ -1,10 +1,24 @@
 mod ui;
+pub mod modules;
 
+use std::sync::Mutex;
 use clay_layout::{Clay, id::Id, math::{Dimensions, Vector2}};
 use robusta_jni::bridge;
 use robusta_jni::convert::{Signature, TryIntoJavaValue};
 use robusta_jni::jni::{JNIEnv, errors::Result as JniResult, objects::{JObject, JValue}};
 use ui::{TextMeasureState, UiState};
+use modules::{Minecraft, Modules};
+
+// Global modules instance
+static MODULES: Mutex<Option<Modules>> = Mutex::new(None);
+
+fn get_or_init_modules() -> std::sync::MutexGuard<'static, Option<Modules>> {
+    let mut guard = MODULES.lock().unwrap();
+    if guard.is_none() {
+        *guard = Some(Modules::new());
+    }
+    guard
+}
 
 struct Instance {
     clay: Clay,
@@ -217,6 +231,25 @@ mod jni {
 
         pub extern "jni" fn nativeGetImageData(image_id: i32) -> Box<[u8]> {
             ui::avatar_bytes(image_id).map(|b| b.to_vec().into_boxed_slice()).unwrap_or_default()
+        }
+    }
+
+    #[derive(Signature)]
+    #[package(com.claymod)]
+    struct EventBridge;
+
+    impl EventBridge {
+        pub extern "jni" fn nativeOnTick<'env>(
+            env: &JNIEnv<'env>,
+            player: JObject<'env>,
+            world: JObject<'env>,
+            options: JObject<'env>,
+        ) {
+            let mc = Minecraft::new(env, &player, &world, &options);
+
+            if let Some(ref mut modules) = *get_or_init_modules() {
+                modules.on_tick(&mc);
+            }
         }
     }
 }

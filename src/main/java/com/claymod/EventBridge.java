@@ -2,7 +2,7 @@ package com.claymod;
 
 import com.claymod.events.TickEvent;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /**
  * Bridge between Java game events and Rust module system.
@@ -10,13 +10,13 @@ import net.minecraft.client.MinecraftClient;
  */
 public class EventBridge {
     private static boolean initialized = false;
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
 
     // Native method - passes game objects directly
     private static native void nativeOnTick(
-        Object player,  // ClientPlayerEntity
-        Object world,   // ClientWorld
-        Object options  // GameOptions
+        Object player,  // LocalPlayer
+        Object level,   // ClientLevel
+        Object options  // Options
     );
 
     public static void init() {
@@ -34,9 +34,9 @@ public class EventBridge {
 
     @EventHandler
     private static void onTickPre(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
 
         // Pass objects directly to Rust
-        nativeOnTick(mc.player, mc.world, mc.options);
+        nativeOnTick(mc.player, mc.level, mc.options);
     }
 }

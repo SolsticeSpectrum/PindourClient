@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.11-SNAPSHOT'
+    id 'net.fabricmc.fabric-loom-no-remap' version '1.14.0-alpha.31'
     id 'maven-publish'
 }
 
@@ -20,15 +20,15 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    def lwjglVersion = "3.3.3"
+    // No mappings needed for unobfuscated
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
     def lwjglNatives = System.getProperty("os.name").toLowerCase().contains("win") ? "natives-windows" :
         (System.getProperty("os.name").toLowerCase().contains("mac") ? "natives-macos" : "natives-linux")
 
-    implementation "org.lwjgl:lwjgl-nanovg:${lwjglVersion}"
-    runtimeOnly "org.lwjgl:lwjgl-nanovg:${lwjglVersion}:${lwjglNatives}"
+    implementation "org.lwjgl:lwjgl-nanovg:3.3.3"
+    runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:${lwjglNatives}"
 
     // Orbit event system
     implementation "meteordevelopment:orbit:0.2.4"

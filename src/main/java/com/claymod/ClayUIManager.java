@@ -1,8 +1,8 @@
 package com.claymod;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.cursor.StandardCursors;
-import net.minecraft.client.util.Window;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.platform.cursor.CursorType;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
@@ -23,11 +23,11 @@ public class ClayUIManager {
     private void init() {
         if (initialized) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.getWindow() == null) return;
 
-        int w = mc.getWindow().getScaledWidth();
-        int h = mc.getWindow().getScaledHeight();
+        int w = mc.getWindow().getGuiScaledWidth();
+        int h = mc.getWindow().getGuiScaledHeight();
 
         renderer = new ClayRenderer();
         renderer.init(w, h);
@@ -37,12 +37,12 @@ public class ClayUIManager {
 
     public void toggle() {
         visible = !visible;
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getWindow() != null) {
             Window window = mc.getWindow();
             window.setAllowCursorChanges(!visible);
             if (visible) {
-                window.setCursor(StandardCursors.ARROW);
+                window.selectCursor(CursorType.DEFAULT);
             }
         }
     }
@@ -60,19 +60,19 @@ public class ClayUIManager {
         if (!initialized) init();
         if (renderer == null || glRenderer == null) return;
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         Window window = mc.getWindow();
 
         long now = System.nanoTime();
         float deltaSeconds = lastFrameTimeNs == 0 ? 1.0f / 60.0f : (now - lastFrameTimeNs) / 1_000_000_000.0f;
         lastFrameTimeNs = now;
 
-        int width = window.getScaledWidth();
-        int height = window.getScaledHeight();
-        double scale = window.getScaleFactor();
-        float mouseX = (float) (mc.mouse.getX() / scale);
-        float mouseY = (float) (mc.mouse.getY() / scale);
-        boolean mouseDown = GLFW.glfwGetMouseButton(window.getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        int width = window.getGuiScaledWidth();
+        int height = window.getGuiScaledHeight();
+        double scale = window.getGuiScale();
+        float mouseX = (float) (mc.mouseHandler.xpos() / scale);
+        float mouseY = (float) (mc.mouseHandler.ypos() / scale);
+        boolean mouseDown = GLFW.glfwGetMouseButton(window.handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
 
         float scrollY = scrollDelta;
         scrollDelta = 0.0f;
@@ -98,7 +98,7 @@ public class ClayUIManager {
             glRenderer.destroy();
             glRenderer = null;
         }
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getWindow() != null) {
             mc.getWindow().setAllowCursorChanges(true);
         }
