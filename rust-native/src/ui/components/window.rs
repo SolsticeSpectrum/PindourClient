@@ -55,7 +55,6 @@ pub fn window_frame<'a>(
         .corner_radius()
         .all(corner_radius)
         .end()
-        .clip(true, true, Vector2::new(0.0, 0.0))
         .border()
         .all_directions(border)
         .color(theme::WINDOW_BORDER)
@@ -152,7 +151,9 @@ pub fn window_resize_handles<'a>(
     scale_square: f32,
     size: Vector2,
 ) {
-    let thickness = sfs(scale_square, 8.0);
+    let edge_thickness = sfs(scale_square, 12.0);
+    let corner_size = sfs(scale_square, 20.0);
+    let outside_extend = sfs(scale_square, 4.0);
     let handle_color = Color::u_rgba(0, 0, 0, 0);
 
     let handle = |clay: &mut Layout<'a>, label: &str, offset: Vector2, w: f32, h: f32| {
@@ -177,48 +178,63 @@ pub fn window_resize_handles<'a>(
         id.id
     };
 
-    // Edge handles
-    state.window_resize_left_id =
-        Some(handle(clay, "WindowResizeLeft", Vector2::new(0.0, 0.0), thickness, size.y));
+    // Edge handles (extend slightly outside)
+    state.window_resize_left_id = Some(handle(
+        clay,
+        "WindowResizeLeft",
+        Vector2::new(-outside_extend, corner_size),
+        edge_thickness,
+        size.y - corner_size * 2.0,
+    ));
     state.window_resize_right_id = Some(handle(
         clay,
         "WindowResizeRight",
-        Vector2::new(size.x - thickness, 0.0),
-        thickness,
-        size.y,
+        Vector2::new(size.x - edge_thickness + outside_extend, corner_size),
+        edge_thickness,
+        size.y - corner_size * 2.0,
     ));
-    state.window_resize_top_id =
-        Some(handle(clay, "WindowResizeTop", Vector2::new(0.0, 0.0), size.x, thickness));
+    state.window_resize_top_id = Some(handle(
+        clay,
+        "WindowResizeTop",
+        Vector2::new(corner_size, -outside_extend),
+        size.x - corner_size * 2.0,
+        edge_thickness,
+    ));
     state.window_resize_bottom_id = Some(handle(
         clay,
         "WindowResizeBottom",
-        Vector2::new(0.0, size.y - thickness),
-        size.x,
-        thickness,
+        Vector2::new(corner_size, size.y - edge_thickness + outside_extend),
+        size.x - corner_size * 2.0,
+        edge_thickness,
     ));
 
-    // Corner handles
-    state.window_resize_tl_id =
-        Some(handle(clay, "WindowResizeTL", Vector2::new(0.0, 0.0), thickness, thickness));
+    // Corner handles (squares extending slightly outside)
+    state.window_resize_tl_id = Some(handle(
+        clay,
+        "WindowResizeTL",
+        Vector2::new(-outside_extend, -outside_extend),
+        corner_size,
+        corner_size,
+    ));
     state.window_resize_tr_id = Some(handle(
         clay,
         "WindowResizeTR",
-        Vector2::new(size.x - thickness, 0.0),
-        thickness,
-        thickness,
+        Vector2::new(size.x - corner_size + outside_extend, -outside_extend),
+        corner_size,
+        corner_size,
     ));
     state.window_resize_bl_id = Some(handle(
         clay,
         "WindowResizeBL",
-        Vector2::new(0.0, size.y - thickness),
-        thickness,
-        thickness,
+        Vector2::new(-outside_extend, size.y - corner_size + outside_extend),
+        corner_size,
+        corner_size,
     ));
     state.window_resize_br_id = Some(handle(
         clay,
         "WindowResizeBR",
-        Vector2::new(size.x - thickness, size.y - thickness),
-        thickness,
-        thickness,
+        Vector2::new(size.x - corner_size + outside_extend, size.y - corner_size + outside_extend),
+        corner_size,
+        corner_size,
     ));
 }

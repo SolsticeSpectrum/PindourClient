@@ -161,7 +161,7 @@ fn list_panel<'a>(
             .direction(LayoutDirection::LeftToRight)
             .width(grow!())
             .height(fixed!(scroll_h))
-            .child_gap(sux(scale_x, 8))
+            .child_gap(sux(scale_x, 2))
             .end();
 
         clay.with(&body, |clay| {

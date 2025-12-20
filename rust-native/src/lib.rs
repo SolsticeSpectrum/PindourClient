@@ -304,12 +304,9 @@ mod jni {
             inst.ui_state.layout_scale_x = content_scale_w;
             inst.ui_state.layout_scale_y = content_scale_h;
 
-            // For text/icons: use diagonal as a unified metric
-            // This creates smooth scaling that responds to overall window size
-            // not just one axis, reducing jarring changes during single-axis resize
-            let diagonal = (w * w + h * h).sqrt();
-            let ref_diagonal = (640.0_f32 * 640.0 + 480.0 * 480.0).sqrt(); // ~800
-            let unified_scale = (diagonal / ref_diagonal).clamp(0.7, 1.0);
+            // For text/icons: use the more constrained axis with slight reduction
+            // This ensures text shrinks enough to fit with padding
+            let unified_scale = (content_scale_w.min(content_scale_h) * 0.80).clamp(0.4, 1.0);
 
             inst.ui_state.layout_scale_text = unified_scale;
             inst.ui_state.layout_scale_square = unified_scale;
