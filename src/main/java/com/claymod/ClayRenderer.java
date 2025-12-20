@@ -23,6 +23,9 @@ public class ClayRenderer {
         float scrollY,
         float deltaTime
     );
+    private static native byte[] nativeGetFontData();
+    private static native int nativeGetImageCount();
+    private static native byte[] nativeGetImageData(int imageId);
     private static native void nativeDestroy(long instanceId);
 
     public static void loadNativeLibrary() {
@@ -98,5 +101,20 @@ public class ClayRenderer {
 
     public long getInstanceId() {
         return instanceId;
+    }
+
+    public static byte[] getFontData() {
+        if (!libLoaded) loadNativeLibrary();
+        return nativeGetFontData();
+    }
+
+    public static int getImageCount() {
+        if (!libLoaded) loadNativeLibrary();
+        return nativeGetImageCount();
+    }
+
+    public static byte[] getImageData(int imageId) {
+        if (!libLoaded) loadNativeLibrary();
+        return nativeGetImageData(imageId);
     }
 }

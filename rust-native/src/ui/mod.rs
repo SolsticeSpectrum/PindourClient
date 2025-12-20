@@ -1,13 +1,27 @@
+mod components;
 pub mod pages;
 pub mod text;
 pub mod theme;
 
-use clay_layout::{ClayLayoutScope, bindings::Clay_ElementId, math::BoundingBox};
+use clay_layout::{ClayLayoutScope, bindings::Clay_ElementId, math::{BoundingBox, Vector2}};
 use text::TextMeasurer;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Page {
     Main,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResizeMode {
+    None,
+    Left,
+    Right,
+    Top,
+    Bottom,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
 }
 
 #[derive(Clone, Debug)]
@@ -17,8 +31,36 @@ pub struct UiState {
     pub selected_user: usize,
     pub mouse_down: bool,
     pub mouse_down_prev: bool,
+    pub mouse_pos: Vector2,
+    pub scrollbar_dragging: bool,
+    pub scrollbar_click_origin: Vector2,
+    pub scrollbar_pos_origin: Vector2,
     pub scroll_container_id: Option<Clay_ElementId>,
+    pub scroll_handle_id: Option<Clay_ElementId>,
     pub scroll_metrics: ScrollMetrics,
+    pub layout_scale_x: f32,
+    pub layout_scale_y: f32,
+    pub layout_scale_text: f32,
+    pub layout_scale_square: f32,
+    pub window_initialized: bool,
+    pub window_pos: Vector2,
+    pub window_size: Vector2,
+    pub window_dragging: bool,
+    pub window_drag_origin: Vector2,
+    pub window_pos_origin: Vector2,
+    pub window_resize_mode: ResizeMode,
+    pub window_resize_origin_pos: Vector2,
+    pub window_resize_origin_size: Vector2,
+    pub window_resize_origin_mouse: Vector2,
+    pub window_title_id: Option<Clay_ElementId>,
+    pub window_resize_left_id: Option<Clay_ElementId>,
+    pub window_resize_right_id: Option<Clay_ElementId>,
+    pub window_resize_top_id: Option<Clay_ElementId>,
+    pub window_resize_bottom_id: Option<Clay_ElementId>,
+    pub window_resize_tl_id: Option<Clay_ElementId>,
+    pub window_resize_tr_id: Option<Clay_ElementId>,
+    pub window_resize_bl_id: Option<Clay_ElementId>,
+    pub window_resize_br_id: Option<Clay_ElementId>,
 }
 
 impl Default for UiState {
@@ -29,8 +71,36 @@ impl Default for UiState {
             selected_user: 0,
             mouse_down: false,
             mouse_down_prev: false,
+            mouse_pos: Vector2::new(0.0, 0.0),
+            scrollbar_dragging: false,
+            scrollbar_click_origin: Vector2::new(0.0, 0.0),
+            scrollbar_pos_origin: Vector2::new(0.0, 0.0),
             scroll_container_id: None,
+            scroll_handle_id: None,
             scroll_metrics: ScrollMetrics::default(),
+            layout_scale_x: 1.0,
+            layout_scale_y: 1.0,
+            layout_scale_text: 1.0,
+            layout_scale_square: 1.0,
+            window_initialized: false,
+            window_pos: Vector2::new(0.0, 0.0),
+            window_size: Vector2::new(0.0, 0.0),
+            window_dragging: false,
+            window_drag_origin: Vector2::new(0.0, 0.0),
+            window_pos_origin: Vector2::new(0.0, 0.0),
+            window_resize_mode: ResizeMode::None,
+            window_resize_origin_pos: Vector2::new(0.0, 0.0),
+            window_resize_origin_size: Vector2::new(0.0, 0.0),
+            window_resize_origin_mouse: Vector2::new(0.0, 0.0),
+            window_title_id: None,
+            window_resize_left_id: None,
+            window_resize_right_id: None,
+            window_resize_top_id: None,
+            window_resize_bottom_id: None,
+            window_resize_tl_id: None,
+            window_resize_tr_id: None,
+            window_resize_bl_id: None,
+            window_resize_br_id: None,
         }
     }
 }
@@ -59,9 +129,6 @@ pub const AVATARS: [ImageAsset; 8] = [
 
 #[derive(Clone, Debug)]
 pub struct UserStats {
-    pub sessions: u32,
-    pub commits: u32,
-    pub streak: u32,
     pub sessions_text: String,
     pub commits_text: String,
     pub streak_text: String,
@@ -97,6 +164,7 @@ pub struct ScrollMetrics {
     pub container: BoundingBox,
     pub content_height: f32,
     pub offset_y: f32,
+    pub view_height: f32,
     pub active: bool,
 }
 
@@ -104,6 +172,58 @@ pub fn build_ui<'a>(clay: &mut Layout<'a>, state: &'a mut UiState) {
     match state.page {
         Page::Main => pages::main_page(clay, state),
     }
+}
+
+pub const FONT_BYTES: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/assets/Roboto-Regular.ttf"
+));
+
+pub const AVATAR_BYTES: [&[u8]; 8] = [
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/avatars/avatar_01.png"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/avatars/avatar_02.png"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/avatars/avatar_03.png"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/avatars/avatar_04.png"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/avatars/avatar_05.png"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/avatars/avatar_06.png"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/avatars/avatar_07.png"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/avatars/avatar_08.png"
+    )),
+];
+
+pub fn avatar_count() -> usize {
+    AVATAR_BYTES.len()
+}
+
+pub fn avatar_bytes(image_id: i32) -> Option<&'static [u8]> {
+    if image_id <= 0 {
+        return None;
+    }
+    let idx = (image_id - 1) as usize;
+    AVATAR_BYTES.get(idx).copied()
 }
 
 fn default_users() -> Vec<User> {
@@ -133,9 +253,6 @@ fn default_users() -> Vec<User> {
                 bio: entry.4,
                 avatar_index: idx,
                 stats: UserStats {
-                    sessions,
-                    commits,
-                    streak,
                     sessions_text: sessions.to_string(),
                     commits_text: commits.to_string(),
                     streak_text: streak.to_string(),

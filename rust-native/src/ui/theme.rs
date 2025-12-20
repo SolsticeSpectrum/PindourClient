@@ -17,7 +17,9 @@ pub const TEXT_DARK: Color = Color::u_rgb(44, 24, 15);
 pub const TEXT_MUTED: Color = Color::u_rgb(124, 84, 64);
 pub const TEXT_LIGHT: Color = Color::u_rgb(255, 245, 238);
 
-pub const SCROLL_TRACK: Color = Color::u_rgba(72, 49, 38, 72);
 pub const SCROLL_HANDLE: Color = Color::u_rgb(122, 81, 60);
 
 pub const NEUTRAL: Color = Color::u_rgb(100, 100, 100);
+
+pub const WINDOW_BORDER: Color = Color::u_rgb(160, 122, 98);
+pub const TITLE_BAR_BG: Color = Color::u_rgb(92, 52, 36);

@@ -2,14 +2,15 @@ use clay_layout::math::Dimensions;
 use clay_layout::text::TextConfig;
 use fontdue::{Font, FontSettings};
 
+use super::FONT_BYTES;
+
 pub struct TextMeasurer {
     font: Font,
 }
 
 impl TextMeasurer {
     pub fn new() -> Self {
-        let bytes = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/Roboto-Regular.ttf"));
-        let font = Font::from_bytes(bytes.as_slice(), FontSettings::default())
+        let font = Font::from_bytes(FONT_BYTES, FontSettings::default())
             .expect("Failed to load Roboto-Regular.ttf");
         Self { font }
     }
