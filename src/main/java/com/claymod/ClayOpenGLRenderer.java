@@ -110,7 +110,6 @@ public class ClayOpenGLRenderer {
     private void ensureContext() {
         if (vg == 0L) {
             vg = nvgCreate(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
-            System.out.println("[ClayUI] NanoVG context created: " + vg);
         }
     }
 
@@ -245,7 +244,6 @@ public class ClayOpenGLRenderer {
         private final ByteBuffer depthMaskBuf = BufferUtils.createByteBuffer(1);
 
         private int arrayBuffer, elementBuffer, program, vao, texture;
-        private int framebuffer, readFramebuffer, drawFramebuffer;
         private int blendSrcRgb, blendSrcAlpha, blendDstRgb, blendDstAlpha;
         private int blendEqRgb, blendEqAlpha;
         private boolean blend, cull, depth, scissorTest, depthMask;
@@ -259,9 +257,6 @@ public class ClayOpenGLRenderer {
             program = glGetInteger(GL_CURRENT_PROGRAM);
             vao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
             texture = glGetInteger(GL_TEXTURE_BINDING_2D);
-            framebuffer = glGetInteger(GL_FRAMEBUFFER_BINDING);
-            readFramebuffer = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
-            drawFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
 
             blendSrcRgb = glGetInteger(GL_BLEND_SRC_RGB);
             blendSrcAlpha = glGetInteger(GL_BLEND_SRC_ALPHA);
@@ -278,9 +273,6 @@ public class ClayOpenGLRenderer {
             depthMaskBuf.clear();
             glGetBooleanv(GL_DEPTH_WRITEMASK, depthMaskBuf);
             depthMask = depthMaskBuf.get(0) != 0;
-
-            // Bind default framebuffer for NanoVG rendering
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
         }
 
         void restore() {
@@ -292,9 +284,6 @@ public class ClayOpenGLRenderer {
             glUseProgram(program);
             glBindVertexArray(vao);
             glBindTexture(GL_TEXTURE_2D, texture);
-            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, readFramebuffer);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFramebuffer);
 
             glBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
             glBlendEquationSeparate(blendEqRgb, blendEqAlpha);
