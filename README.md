@@ -1,0 +1,1 @@
+# Koukni na mýho pinďoura

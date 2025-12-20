@@ -1,25 +1,27 @@
 {
   "schemaVersion": 1,
-  "id": "clay-mod",
+  "id": "pindour-client",
   "version": "${version}",
-  "name": "Clay Mod",
-  "description": "A Fabric mod that uses Rust + Clay for UI rendering",
+  "name": "Pindour Client",
+  "description": "Happy skidding",
   "authors": [
-    "You"
+    "Pindour Inc."
   ],
-  "contact": {},
+  "contact": {
+    "homepage": "https://pindour.club"
+  },
   "license": "MIT",
-  "icon": "assets/clay-mod/icon.png",
+  "icon": "assets/pindour-client/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "com.claymod.ClayMod"
+      "club.pindour.Client"
     ]
   },
   "mixins": [
-    "clay-mod.mixins.json"
+    "pindour-client.mixins.json"
   ],
-  "accessWidener": "clay-mod.accesswidener",
+  "accessWidener": "pindour-client.accesswidener",
   "depends": {
     "fabricloader": ">=0.18.3",
     "minecraft": "1.21.11+unobfuscated",

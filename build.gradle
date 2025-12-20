@@ -10,40 +10,43 @@ base {
     archivesName = project.archives_base_name
 }
 
+def os = System.getProperty('os.name').toLowerCase()
+def isWin = os.contains('win')
+def isMac = os.contains('mac')
+
+def lwjglNatives = isWin ? 'natives-windows' : (isMac ? 'natives-macos' : 'natives-linux')
+def nativeDir = isWin ? 'windows' : (isMac ? 'macos' : 'linux')
+def nativeLib = isWin ? 'pindour.dll' : (isMac ? 'libpindour.dylib' : 'libpindour.so')
+
 repositories {
     mavenCentral()
     maven {
-        name = "meteor-maven"
-        url = "https://maven.meteordev.org/releases"
+        name = 'meteor-maven'
+        url = 'https://maven.meteordev.org/releases'
     }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    // No mappings needed for unobfuscated
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-
-    def lwjglNatives = System.getProperty("os.name").toLowerCase().contains("win") ? "natives-windows" :
-        (System.getProperty("os.name").toLowerCase().contains("mac") ? "natives-macos" : "natives-linux")
 
     implementation "org.lwjgl:lwjgl-nanovg:3.3.3"
     runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:${lwjglNatives}"
 
-    // Orbit event system
     implementation "meteordevelopment:orbit:0.2.4"
 }
 
 processResources {
-    inputs.property "version", project.version
+    inputs.property 'version', project.version
 
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
     }
 }
 
 loom {
-    accessWidenerPath = file("src/main/resources/clay-mod.accesswidener")
+    accessWidenerPath = file('src/main/resources/pindour-client.accesswidener')
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -58,21 +61,20 @@ java {
 }
 
 jar {
-    from("LICENSE") {
-        rename { "${it}_${project.base.archivesName.get()}"}
+    from('LICENSE') {
+        rename { "${it}_${project.base.archivesName.get()}" }
     }
 }
 
-task buildRustLibrary(type: Exec) {
-    workingDir 'rust-native'
+task rustBuild(type: Exec) {
+    workingDir 'pindour-jni'
     commandLine 'cargo', 'build', '--release'
 }
 
-task copyRustLibrary(type: Copy, dependsOn: buildRustLibrary) {
-    from 'rust-native/target/release'
-    into 'src/main/resources/natives/linux'
-    include 'libclay_native.so'
+task copyNative(type: Copy, dependsOn: rustBuild) {
+    from "pindour-jni/target/release/${nativeLib}"
+    into "src/main/resources/natives/${nativeDir}"
 }
 
-processResources.dependsOn copyRustLibrary
-sourcesJar.dependsOn copyRustLibrary
+processResources.dependsOn copyNative
+sourcesJar.dependsOn copyNative

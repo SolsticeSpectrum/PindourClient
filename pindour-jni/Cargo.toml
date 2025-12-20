@@ -1,0 +1,12 @@
+[package]
+name = "pindour"
+version = "0.0.1"
+edition = "2025"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+clay-layout = "0.4"
+fontdue = "0.9"
+robusta_jni = "0.2.2"
