@@ -8,7 +8,7 @@ pub struct TextMeasurer {
 
 impl TextMeasurer {
     pub fn new() -> Self {
-        let bytes = include_bytes!("../assets/Roboto-Regular.ttf");
+        let bytes = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/Roboto-Regular.ttf"));
         let font = Font::from_bytes(bytes.as_slice(), FontSettings::default())
             .expect("Failed to load Roboto-Regular.ttf");
         Self { font }

@@ -5,11 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [],
   "client": [
-    "GameRendererMixin",
+    "MinecraftClientMixin",
     "KeyboardMixin",
-    "MouseMixin",
-    "ProjectionMatrix2Accessor",
-    "ShaderLoaderMixin"
+    "MouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

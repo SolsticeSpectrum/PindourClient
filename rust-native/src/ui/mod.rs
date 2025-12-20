@@ -55,9 +55,9 @@ impl TextMeasureState {
     }
 }
 
-pub type Layout<'clay, 'render> = ClayLayoutScope<'clay, 'render, ImageAsset, ()>;
+pub type Layout<'a> = ClayLayoutScope<'a, 'a, ImageAsset, ()>;
 
-pub fn build_ui<'clay, 'render>(clay: &mut Layout<'clay, 'render>, state: &UiState) {
+pub fn build_ui<'a>(clay: &mut Layout<'a>, state: &'a UiState) {
     match state.page {
         Page::Main => pages::main_page(clay, state),
     }

@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.Window;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.nanovg.NVGColor;
+import org.lwjgl.nanovg.NVGPaint;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -31,6 +32,7 @@ public class ClayOpenGLRenderer {
 
     private long vg = 0L;
     private final NVGColor color = NVGColor.create();
+    private final NVGPaint paint = NVGPaint.create();
     private final GLState glState = new GLState();
     private int fontId = -1;
     private ByteBuffer fontData;
@@ -48,7 +50,6 @@ public class ClayOpenGLRenderer {
         int ww = window.getScaledWidth();
         int wh = window.getScaledHeight();
         int fbw = window.getFramebufferWidth();
-        int fbh = window.getFramebufferHeight();
         float ratio = ww > 0 ? (float) fbw / (float) ww : 1.0f;
 
         glState.fetch();
@@ -100,15 +101,17 @@ public class ClayOpenGLRenderer {
 
         if (fontId == -1) {
             fontData = readResource("/assets/clay-mod/fonts/Roboto-Regular.ttf");
-            if (fontData != null) {
-                fontId = nvgCreateFontMem(vg, "clay-ui", fontData, false);
+            fontId = nvgCreateFontMem(vg, "clay-ui", fontData, false);
+            if (fontId == -1) {
+                throw new IllegalStateException("Failed to create NanoVG font");
             }
         }
 
         if (profileImage == -1) {
             profileImageData = readResource("/assets/clay-mod/textures/profile.png");
-            if (profileImageData != null) {
-                profileImage = nvgCreateImageMem(vg, 0, profileImageData);
+            profileImage = nvgCreateImageMem(vg, 0, profileImageData);
+            if (profileImage <= 0) {
+                throw new IllegalStateException("Failed to create NanoVG image");
             }
         }
     }
@@ -132,9 +135,11 @@ public class ClayOpenGLRenderer {
     private void renderText(ClayRenderCmd c) {
         if (fontId == -1 || c.text == null || c.text.isEmpty()) return;
         nvgFontFaceId(vg, fontId);
-        nvgFontSize(vg, (float) c.fontSize);
+        float fontSize = c.fontSize > 0 ? (float) c.fontSize : 16.0f;
+        float lineHeight = c.lineHeight > 0 ? (float) c.lineHeight : fontSize;
+        nvgFontSize(vg, fontSize);
         nvgTextLetterSpacing(vg, (float) c.letterSpacing);
-        nvgTextLineHeight(vg, (float) c.lineHeight);
+        nvgTextLineHeight(vg, lineHeight);
         nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_TOP);
         nvgFillColor(vg, nvgRGBAf(c.r, c.g, c.b, c.a, color));
         nvgText(vg, c.x, c.y, c.text);
@@ -145,7 +150,8 @@ public class ClayOpenGLRenderer {
         if (image <= 0) return;
         nvgBeginPath(vg);
         nvgRoundedRectVarying(vg, c.x, c.y, c.w, c.h, c.rtl, c.rtr, c.rbr, c.rbl);
-        nvgFillPaint(vg, nvgImagePattern(vg, c.x, c.y, c.w, c.h, 0.0f, image, c.a));
+        nvgImagePattern(vg, c.x, c.y, c.w, c.h, 0.0f, image, c.a, paint);
+        nvgFillPaint(vg, paint);
         nvgFill(vg);
     }
 
@@ -156,7 +162,9 @@ public class ClayOpenGLRenderer {
 
     private ByteBuffer readResource(String path) {
         try (InputStream in = ClayOpenGLRenderer.class.getResourceAsStream(path)) {
-            if (in == null) return null;
+            if (in == null) {
+                throw new IOException("Resource not found: " + path);
+            }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
             int read;

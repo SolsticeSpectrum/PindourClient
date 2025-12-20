@@ -2,7 +2,7 @@ use clay_layout::{Declaration, fixed, grow, layout::{LayoutDirection, Padding}, 
 
 use super::{Layout, UiState, theme};
 
-pub fn main_page(clay: &mut Layout<'_, '_>, state: &UiState) {
+pub fn main_page<'a>(clay: &mut Layout<'a>, state: &'a UiState) {
     let mut root = Declaration::new();
     root.id(clay.id("OuterContainer"))
         .layout()
@@ -19,7 +19,7 @@ pub fn main_page(clay: &mut Layout<'_, '_>, state: &UiState) {
     });
 }
 
-fn sidebar(clay: &mut Layout<'_, '_>, state: &UiState) {
+fn sidebar<'a>(clay: &mut Layout<'a>, state: &'a UiState) {
     let mut sidebar = Declaration::new();
     sidebar.id(clay.id("SideBar"))
         .layout()
@@ -37,7 +37,7 @@ fn sidebar(clay: &mut Layout<'_, '_>, state: &UiState) {
     });
 }
 
-fn profile_block(clay: &mut Layout<'_, '_>, state: &UiState) {
+fn profile_block<'a>(clay: &mut Layout<'a>, state: &'a UiState) {
     let mut profile = Declaration::new();
     profile.id(clay.id("ProfilePictureOuter"))
         .layout()
@@ -82,7 +82,7 @@ fn profile_block(clay: &mut Layout<'_, '_>, state: &UiState) {
     });
 }
 
-fn sidebar_scroll(clay: &mut Layout<'_, '_>) {
+fn sidebar_scroll<'a>(clay: &mut Layout<'a>) {
     let mut scroll = Declaration::new();
     scroll.id(clay.id("ScrollContainer"))
         .layout()
@@ -106,7 +106,7 @@ fn sidebar_scroll(clay: &mut Layout<'_, '_>) {
     });
 }
 
-fn main_content(clay: &mut Layout<'_, '_>) {
+fn main_content<'a>(clay: &mut Layout<'a>) {
     let mut content = Declaration::new();
     content.id(clay.id("MainContent"))
         .layout()
