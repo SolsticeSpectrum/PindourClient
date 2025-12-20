@@ -19,6 +19,7 @@ import static org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER_BINDING;
 import static org.lwjgl.opengl.GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING;
 import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.opengl.GL30.*;
+import static org.lwjgl.opengl.GL33.glBindSampler;
 
 /**
  * NanoVG-based renderer for Clay UI commands.
@@ -273,6 +274,11 @@ public class ClayOpenGLRenderer {
             depthMaskBuf.clear();
             glGetBooleanv(GL_DEPTH_WRITEMASK, depthMaskBuf);
             depthMask = depthMaskBuf.get(0) != 0;
+
+            // Unbind Minecraft's sampler objects - they override NanoVG's texture parameters
+            for (int i = 0; i < 4; i++) {
+                glBindSampler(i, 0);
+            }
         }
 
         void restore() {
