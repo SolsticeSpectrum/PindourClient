@@ -1,6 +1,7 @@
 package com.claymod;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.cursor.StandardCursors;
 import net.minecraft.client.util.Window;
 import org.lwjgl.glfw.GLFW;
 import java.util.List;
@@ -36,6 +37,14 @@ public class ClayUIManager {
 
     public void toggle() {
         visible = !visible;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc != null && mc.getWindow() != null) {
+            Window window = mc.getWindow();
+            window.setAllowCursorChanges(!visible);
+            if (visible) {
+                window.setCursor(StandardCursors.ARROW);
+            }
+        }
     }
 
     public boolean isVisible() {
@@ -90,6 +99,10 @@ public class ClayUIManager {
         if (glRenderer != null) {
             glRenderer.destroy();
             glRenderer = null;
+        }
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc != null && mc.getWindow() != null) {
+            mc.getWindow().setAllowCursorChanges(true);
         }
         lastFrameTimeNs = 0;
         scrollDelta = 0.0f;

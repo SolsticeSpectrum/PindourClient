@@ -28,7 +28,17 @@ public class ClayOpenGLRenderer {
     private static final int CMD_SCISSOR_END = 5;
     private static final int CMD_TEXT = 6;
 
-    private static final int IMAGE_PROFILE = 1;
+    private static final int IMAGE_AVATAR_BASE = 1;
+    private static final String[] AVATAR_PATHS = new String[] {
+        "/assets/clay-mod/textures/avatars/avatar_01.png",
+        "/assets/clay-mod/textures/avatars/avatar_02.png",
+        "/assets/clay-mod/textures/avatars/avatar_03.png",
+        "/assets/clay-mod/textures/avatars/avatar_04.png",
+        "/assets/clay-mod/textures/avatars/avatar_05.png",
+        "/assets/clay-mod/textures/avatars/avatar_06.png",
+        "/assets/clay-mod/textures/avatars/avatar_07.png",
+        "/assets/clay-mod/textures/avatars/avatar_08.png"
+    };
 
     private long vg = 0L;
     private final NVGColor color = NVGColor.create();
@@ -36,8 +46,8 @@ public class ClayOpenGLRenderer {
     private final GLState glState = new GLState();
     private int fontId = -1;
     private ByteBuffer fontData;
-    private int profileImage = -1;
-    private ByteBuffer profileImageData;
+    private int[] avatarImages;
+    private ByteBuffer[] avatarImageData;
 
     public void render(List<ClayRenderCmd> cmds) {
         if (cmds.isEmpty()) return;
@@ -97,7 +107,7 @@ public class ClayOpenGLRenderer {
     }
 
     private void ensureAssets() {
-        if (fontId != -1 && profileImage != -1) return;
+        if (fontId != -1 && avatarImages != null) return;
 
         if (fontId == -1) {
             fontData = readResource("/assets/clay-mod/fonts/Roboto-Regular.ttf");
@@ -107,11 +117,16 @@ public class ClayOpenGLRenderer {
             }
         }
 
-        if (profileImage == -1) {
-            profileImageData = readResource("/assets/clay-mod/textures/profile.png");
-            profileImage = nvgCreateImageMem(vg, 0, profileImageData);
-            if (profileImage <= 0) {
-                throw new IllegalStateException("Failed to create NanoVG image");
+        if (avatarImages == null) {
+            avatarImages = new int[AVATAR_PATHS.length];
+            avatarImageData = new ByteBuffer[AVATAR_PATHS.length];
+            for (int i = 0; i < AVATAR_PATHS.length; i++) {
+                avatarImageData[i] = readResource(AVATAR_PATHS[i]);
+                int image = nvgCreateImageMem(vg, 0, avatarImageData[i]);
+                if (image <= 0) {
+                    throw new IllegalStateException("Failed to create NanoVG image: " + AVATAR_PATHS[i]);
+                }
+                avatarImages[i] = image;
             }
         }
     }
@@ -156,8 +171,9 @@ public class ClayOpenGLRenderer {
     }
 
     private int imageHandle(int imageId) {
-        if (imageId == IMAGE_PROFILE) return profileImage;
-        return -1;
+        int index = imageId - IMAGE_AVATAR_BASE;
+        if (avatarImages == null || index < 0 || index >= avatarImages.length) return -1;
+        return avatarImages[index];
     }
 
     private ByteBuffer readResource(String path) {
