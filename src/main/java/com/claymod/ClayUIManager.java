@@ -74,7 +74,6 @@ public class ClayUIManager {
         float mouseY = (float) (mc.mouse.getY() / scale);
         boolean mouseDown = GLFW.glfwGetMouseButton(window.getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
 
-        float scrollX = 0.0f;
         float scrollY = scrollDelta;
         scrollDelta = 0.0f;
 
@@ -84,7 +83,6 @@ public class ClayUIManager {
             mouseX,
             mouseY,
             mouseDown,
-            scrollX,
             scrollY,
             deltaSeconds
         );

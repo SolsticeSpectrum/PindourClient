@@ -7,32 +7,20 @@ use clay_layout::{
     Color,
 };
 
-use crate::ui::{Layout, UiState, theme};
-use super::common::{pad, pad_all, sfx, sfy, sfs, sux, sus, text_cfg};
+use crate::ui::{Layout, UiState, theme, sizing::*};
+use super::common::text_cfg;
 use super::{details_panel, sidebar};
 
-/// Window layout constants
-const TITLE_BAR_HEIGHT: f32 = 36.0;
-const CONTENT_PADDING: f32 = 24.0;
-
 /// Render the main window frame
-pub fn window_frame<'a>(
-    clay: &mut Layout<'a>,
-    state: &mut UiState,
-    scale_x: f32,
-    scale_y: f32,
-    scale_text: f32,
-    scale_square: f32,
-    window_size: Vector2,
-) {
+pub fn window_frame<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
+    let s = state.scales;
     let pos = state.window_pos;
-    let size = window_size;
-    let border = sus(scale_square, 2);
-    let corner_radius = sfs(scale_square, 16.0);
+    let size = state.window_size;
 
-    // Calculate content area dimensions
-    let title_bar_h = sfy(scale_y, TITLE_BAR_HEIGHT);
-    let content_padding = sfy(scale_y, CONTENT_PADDING);
+    let border = s.u(ScaleType::Square, 2);
+    let corner_radius = s.f(ScaleType::Square, RADIUS_XL);
+    let title_bar_h = s.f(ScaleType::Y, TITLE_BAR_H);
+    let content_padding = s.f(ScaleType::Y, GAP_XL as f32);
     let content_h = (size.y - title_bar_h - content_padding * 2.0).max(0.0);
 
     let mut window = Declaration::new();
@@ -61,15 +49,11 @@ pub fn window_frame<'a>(
         .end();
 
     clay.with(&window, |clay| {
-        window_title_bar(clay, state, scale_x, scale_y, scale_text, scale_square);
+        window_title_bar(clay, state);
 
-        // Use X scale for horizontal measurements
-        let padding_x = sfx(scale_x, CONTENT_PADDING);
-        let gap_x = sfx(scale_x, CONTENT_PADDING);
-
-        // Inner width after left+right padding
+        let padding_x = s.f(ScaleType::X, GAP_XL as f32);
+        let gap_x = padding_x;
         let inner_w = (size.x - padding_x * 2.0).max(0.0);
-        // Available for sidebar + details (gap is separate)
         let available_w = (inner_w - gap_x).max(0.0);
 
         // Sidebar gets ~35% of available, shrinks more at narrow widths
@@ -77,8 +61,6 @@ pub fn window_frame<'a>(
         let min_sidebar = 140.0_f32.min(available_w * 0.4);
         let max_sidebar = 260.0_f32.min(available_w * 0.42);
         let sidebar_w = (available_w * sidebar_ratio).clamp(min_sidebar, max_sidebar);
-
-        // Details panel gets remaining width
         let details_w = (available_w - sidebar_w).max(0.0);
 
         let mut content = Declaration::new();
@@ -88,73 +70,56 @@ pub fn window_frame<'a>(
             .direction(LayoutDirection::LeftToRight)
             .width(fixed!(size.x))
             .height(fixed!(content_h + content_padding * 2.0))
-            .padding(pad_all(scale_x, scale_y, 24))
-            .child_gap(sux(scale_x, 24))
+            .padding(s.pad_all(GAP_XL))
+            .child_gap(s.u(ScaleType::X, GAP_XL))
             .end()
             .clip(true, true, Vector2::new(0.0, 0.0));
 
         clay.with(&content, |clay| {
-            sidebar(
-                clay,
-                state,
-                scale_x,
-                scale_y,
-                scale_text,
-                scale_square,
-                sidebar_w,
-                content_h,
-            );
-            let selected_index = state.selected_user;
-            let selected = &state.users[selected_index];
-            details_panel(clay, selected, scale_x, scale_y, scale_text, scale_square, content_h, details_w);
+            sidebar(clay, state, sidebar_w, content_h);
+            let selected = &state.users[state.selected_user];
+            details_panel(clay, state, selected, content_h, details_w);
         });
 
-        window_resize_handles(clay, state, scale_square, size);
+        window_resize_handles(clay, state);
     });
 }
 
 /// Render the window title bar
-pub fn window_title_bar<'a>(
-    clay: &mut Layout<'a>,
-    state: &mut UiState,
-    scale_x: f32,
-    scale_y: f32,
-    scale_text: f32,
-    scale_square: f32,
-) {
-    let mut bar = Declaration::new();
+fn window_title_bar<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
+    let s = state.scales;
     let title_id = clay.id("WindowTitleBar");
     state.window_title_id = Some(title_id.id);
+
+    let mut bar = Declaration::new();
     bar.id(title_id)
         .layout()
         .direction(LayoutDirection::LeftToRight)
         .width(grow!())
-        .height(fixed!(sfy(scale_y, 36.0)))
-        .padding(pad(scale_x, scale_y, 12, 12, 6, 6))
+        .height(fixed!(s.f(ScaleType::Y, TITLE_BAR_H)))
+        .padding(s.pad(PAD_LG, PAD_LG, GAP_SM, GAP_SM))
         .child_alignment(Alignment::new(LayoutAlignmentX::Left, LayoutAlignmentY::Center))
         .end()
         .background_color(theme::TITLE_BAR_BG)
         .corner_radius()
-        .top_left(sfs(scale_square, 16.0))
-        .top_right(sfs(scale_square, 16.0))
+        .top_left(s.f(ScaleType::Square, RADIUS_XL))
+        .top_right(s.f(ScaleType::Square, RADIUS_XL))
         .end();
 
     clay.with(&bar, |clay| {
-        clay.text("Clay Panel", text_cfg(scale_text, 14, theme::TEXT_LIGHT));
+        clay.text("Clay Panel", text_cfg(s, FONT_MD, theme::TEXT_LIGHT));
     });
 }
 
 /// Render invisible resize handles around the window
-pub fn window_resize_handles<'a>(
-    clay: &mut Layout<'a>,
-    state: &mut UiState,
-    scale_square: f32,
-    size: Vector2,
-) {
-    let edge_thickness = sfs(scale_square, 12.0);
-    let corner_size = sfs(scale_square, 20.0);
-    let outside_extend = sfs(scale_square, 4.0);
-    let handle_color = Color::u_rgba(0, 0, 0, 0);
+fn window_resize_handles<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
+    let s = state.scales;
+    let size = state.window_size;
+
+    let edge = s.f(ScaleType::Square, 12.0);
+    let corner = s.f(ScaleType::Square, 20.0);
+    let extend = s.f(ScaleType::Square, 4.0);
+    let transparent = Color::u_rgba(0, 0, 0, 0);
 
     let handle = |clay: &mut Layout<'a>, label: &str, offset: Vector2, w: f32, h: f32| {
         let id = clay.id(label);
@@ -173,68 +138,36 @@ pub fn window_resize_handles<'a>(
             .width(fixed!(w))
             .height(fixed!(h))
             .end()
-            .background_color(handle_color);
+            .background_color(transparent);
         clay.with(&decl, |_| {});
         id.id
     };
 
-    // Edge handles (extend slightly outside)
+    // Edge handles
     state.window_resize_left_id = Some(handle(
-        clay,
-        "WindowResizeLeft",
-        Vector2::new(-outside_extend, corner_size),
-        edge_thickness,
-        size.y - corner_size * 2.0,
+        clay, "ResizeL", Vector2::new(-extend, corner), edge, size.y - corner * 2.0,
     ));
     state.window_resize_right_id = Some(handle(
-        clay,
-        "WindowResizeRight",
-        Vector2::new(size.x - edge_thickness + outside_extend, corner_size),
-        edge_thickness,
-        size.y - corner_size * 2.0,
+        clay, "ResizeR", Vector2::new(size.x - edge + extend, corner), edge, size.y - corner * 2.0,
     ));
     state.window_resize_top_id = Some(handle(
-        clay,
-        "WindowResizeTop",
-        Vector2::new(corner_size, -outside_extend),
-        size.x - corner_size * 2.0,
-        edge_thickness,
+        clay, "ResizeT", Vector2::new(corner, -extend), size.x - corner * 2.0, edge,
     ));
     state.window_resize_bottom_id = Some(handle(
-        clay,
-        "WindowResizeBottom",
-        Vector2::new(corner_size, size.y - edge_thickness + outside_extend),
-        size.x - corner_size * 2.0,
-        edge_thickness,
+        clay, "ResizeB", Vector2::new(corner, size.y - edge + extend), size.x - corner * 2.0, edge,
     ));
 
-    // Corner handles (squares extending slightly outside)
+    // Corner handles
     state.window_resize_tl_id = Some(handle(
-        clay,
-        "WindowResizeTL",
-        Vector2::new(-outside_extend, -outside_extend),
-        corner_size,
-        corner_size,
+        clay, "ResizeTL", Vector2::new(-extend, -extend), corner, corner,
     ));
     state.window_resize_tr_id = Some(handle(
-        clay,
-        "WindowResizeTR",
-        Vector2::new(size.x - corner_size + outside_extend, -outside_extend),
-        corner_size,
-        corner_size,
+        clay, "ResizeTR", Vector2::new(size.x - corner + extend, -extend), corner, corner,
     ));
     state.window_resize_bl_id = Some(handle(
-        clay,
-        "WindowResizeBL",
-        Vector2::new(-outside_extend, size.y - corner_size + outside_extend),
-        corner_size,
-        corner_size,
+        clay, "ResizeBL", Vector2::new(-extend, size.y - corner + extend), corner, corner,
     ));
     state.window_resize_br_id = Some(handle(
-        clay,
-        "WindowResizeBR",
-        Vector2::new(size.x - corner_size + outside_extend, size.y - corner_size + outside_extend),
-        corner_size,
-        corner_size,
+        clay, "ResizeBR", Vector2::new(size.x - corner + extend, size.y - corner + extend), corner, corner,
     ));
 }

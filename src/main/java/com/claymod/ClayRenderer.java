@@ -19,7 +19,6 @@ public class ClayRenderer {
         float mouseX,
         float mouseY,
         boolean mouseDown,
-        float scrollX,
         float scrollY,
         float deltaTime
     );
@@ -74,7 +73,6 @@ public class ClayRenderer {
         float mouseX,
         float mouseY,
         boolean mouseDown,
-        float scrollX,
         float scrollY,
         float deltaTime
     ) {
@@ -86,7 +84,6 @@ public class ClayRenderer {
             mouseX,
             mouseY,
             mouseDown,
-            scrollX,
             scrollY,
             deltaTime
         );
@@ -97,10 +94,6 @@ public class ClayRenderer {
             nativeDestroy(instanceId);
             instanceId = -1;
         }
-    }
-
-    public long getInstanceId() {
-        return instanceId;
     }
 
     public static byte[] getFontData() {

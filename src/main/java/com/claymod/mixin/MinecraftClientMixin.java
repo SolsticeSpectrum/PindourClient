@@ -1,6 +1,8 @@
 package com.claymod.mixin;
 
+import com.claymod.ClayMod;
 import com.claymod.ClayUIManager;
+import com.claymod.events.TickEvent;
 import net.minecraft.client.MinecraftClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -9,6 +11,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MinecraftClient.class)
 public class MinecraftClientMixin {
+    @Inject(at = @At("HEAD"), method = "tick")
+    private void onPreTick(CallbackInfo info) {
+        ClayMod.EVENT_BUS.post(TickEvent.Pre.get());
+    }
+
+    @Inject(at = @At("TAIL"), method = "tick")
+    private void onPostTick(CallbackInfo info) {
+        ClayMod.EVENT_BUS.post(TickEvent.Post.get());
+    }
+
     @Inject(
         method = "render",
         at = @At(

@@ -171,7 +171,7 @@ public class ClayOpenGLRenderer {
         nvgBeginPath(vg);
         nvgRoundedRectVarying(vg, c.x, c.y, c.w, c.h, c.rtl, c.rtr, c.rbr, c.rbl);
         nvgStrokeColor(vg, nvgRGBAf(c.r, c.g, c.b, c.a, nvgColor));
-        nvgStrokeWidth(vg, Math.max(Math.max(c.bl, c.br), Math.max(c.bt, c.bb)));
+        nvgStrokeWidth(vg, c.borderWidth);
         nvgStroke(vg);
     }
 
@@ -183,7 +183,6 @@ public class ClayOpenGLRenderer {
         float fontSize = c.fontSize > 0 ? (float) c.fontSize : 16.0f;
         float lineHeight = c.lineHeight > 0 ? (float) c.lineHeight : fontSize;
         nvgFontSize(vg, fontSize);
-        nvgTextLetterSpacing(vg, (float) c.letterSpacing);
         nvgTextLineHeight(vg, lineHeight);
         nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
         nvgFillColor(vg, nvgRGBAf(c.r, c.g, c.b, c.a, nvgColor));
