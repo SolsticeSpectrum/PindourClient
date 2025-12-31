@@ -1,8 +1,8 @@
+mod category;
 mod common;
-mod details;
-mod sidebar;
+mod modules;
+mod settings;
 mod window;
 
-pub use details::details_panel;
-pub use sidebar::sidebar;
-pub use window::window_frame;
+pub use category::category_sidebar;
+pub use window::window_frame_with_modules;

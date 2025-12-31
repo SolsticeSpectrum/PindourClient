@@ -88,13 +88,8 @@ public class UiManager {
         scroll = 0.0f;
 
         List<RenderCmd> cmds = bridge.updateAndGetCommands(
-            width,
-            height,
-            mouseX,
-            mouseY,
-            mouseDown,
-            scrollY,
-            dt
+            width, height, mouseX, mouseY,
+            mouseDown, scrollY, dt
         );
         if (!cmds.isEmpty()) renderer.render(cmds);
     }

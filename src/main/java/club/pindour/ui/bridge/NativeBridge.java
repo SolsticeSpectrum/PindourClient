@@ -43,9 +43,8 @@ public class NativeBridge {
             } else if (os.contains("mac")) {
                 lib = "libpindour.dylib";
                 path = "/natives/macos/" + lib;
-            } else {
+            } else
                 throw new UnsupportedOperationException("Unsupported OS: " + os);
-            }
 
             InputStream is = NativeBridge.class.getResourceAsStream(path);
             if (is == null) throw new IOException("Native library not found: " + path);

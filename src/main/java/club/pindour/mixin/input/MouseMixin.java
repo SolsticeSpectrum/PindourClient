@@ -1,4 +1,4 @@
-package club.pindour.mixin;
+package club.pindour.mixin.input;
 
 import club.pindour.ui.UiManager;
 import net.minecraft.client.MouseHandler;

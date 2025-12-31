@@ -8,7 +8,9 @@ import net.minecraft.client.Minecraft;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.nanovg.NVGColor;
 import org.lwjgl.nanovg.NVGPaint;
+import org.lwjgl.nanovg.NSVGImage;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
@@ -18,6 +20,7 @@ import java.util.Map;
 
 import static org.lwjgl.nanovg.NanoVG.*;
 import static org.lwjgl.nanovg.NanoVGGL3.*;
+import static org.lwjgl.nanovg.NanoSVG.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER_BINDING;
 import static org.lwjgl.opengl.GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING;
@@ -26,7 +29,7 @@ import static org.lwjgl.opengl.GL30.*;
 import static org.lwjgl.opengl.GL33.glBindSampler;
 
 public class UiRenderer {
-    
+
     private static final int CMD_RECTANGLE     = 1;
     private static final int CMD_BORDER        = 2;
     private static final int CMD_IMAGE         = 3;
@@ -39,10 +42,13 @@ public class UiRenderer {
     private final NVGPaint nvgPaint = NVGPaint.create();
     private final GLState  glState  = new GLState();
 
-    private final Map<Integer, Integer>    imageHandles = new HashMap<>();
-    private final Map<Integer, ByteBuffer> imageBuffs   = new HashMap<>();
-    private final Map<Integer, Integer>    fontHandles  = new HashMap<>();
-    private final Map<Integer, ByteBuffer> fontBuffs    = new HashMap<>();
+    private final Map<Integer, Integer>    imgHandles  = new HashMap<>();
+    private final Map<Integer, ByteBuffer> imgBuffs    = new HashMap<>();
+    private final Map<Integer, Integer>    fontHandles = new HashMap<>();
+    private final Map<Integer, ByteBuffer> fontBuffs   = new HashMap<>();
+
+    private final Map<Integer, byte[]>  svgSrc   = new HashMap<>();
+    private final Map<String, Integer> imgCache = new HashMap<>();
 
     private int depth;
 
@@ -67,24 +73,22 @@ public class UiRenderer {
 
         for (RenderCmd c : cmds) {
             switch (c.type) {
-                case CMD_RECTANGLE:
-                    renderRectangle(c); break;
-                case CMD_BORDER:
-                    renderBorder(c); break;
-                case CMD_IMAGE:
-                    renderImage(c); break;
-                case CMD_TEXT:
-                    renderText(c); break;
+                case CMD_RECTANGLE: renderRectangle(c); break;
+                case CMD_BORDER:    renderBorder(c);    break;
+                case CMD_IMAGE:     renderImage(c);     break;
+                case CMD_TEXT:      renderText(c);      break;
                 case CMD_SCISSOR_START:
                     nvgSave(vg);
                     if (depth > 0) nvgIntersectScissor(vg, c.x, c.y, c.w, c.h);
                     else nvgScissor(vg, c.x, c.y, c.w, c.h);
-                    depth++; break;
+                    depth++;
+                    break;
                 case CMD_SCISSOR_END:
                     if (depth > 0) {
                         nvgRestore(vg);
                         depth--;
-                    } break;
+                    }
+                    break;
             }
         }
 
@@ -103,10 +107,12 @@ public class UiRenderer {
             vg = 0L;
         }
 
-        imageHandles.clear();
-        imageBuffs.clear();
+        imgHandles.clear();
+        imgBuffs.clear();
         fontHandles.clear();
         fontBuffs.clear();
+        svgSrc.clear();
+        imgCache.clear();
     }
 
     private void ensureContext() {
@@ -116,27 +122,25 @@ public class UiRenderer {
     private void ensureAssets() {
         if (!fontHandles.containsKey(0)) loadFont(0);
 
-        if (imageHandles.isEmpty()) {
+        if (imgHandles.isEmpty()) {
             int count = NativeBridge.getImageCount();
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < count; i++)
                 loadImage(i + 1);
-            }
         }
     }
 
     private void loadFont(int fontId) {
         byte[] data = NativeBridge.getFontData();
-        if (data == null || data.length == 0) {
+        if (data == null || data.length == 0)
             throw new IllegalStateException("Font data not available from native");
-        }
 
         ByteBuffer buffer = toDirectBuffer(data);
         fontBuffs.put(fontId, buffer);
 
         int handle = nvgCreateFontMem(vg, "font-" + fontId, buffer, false);
-        if (handle < 0) {
+        if (handle < 0)
             throw new IllegalStateException("Failed to create font: " + fontId);
-        }
+
         fontHandles.put(fontId, handle);
     }
 
@@ -144,14 +148,90 @@ public class UiRenderer {
         byte[] data = NativeBridge.getImageData(imgId);
         if (data == null || data.length == 0) return;
 
-        ByteBuffer buffer = toDirectBuffer(data);
-        imageBuffs.put(imgId, buffer);
-
-        int handle = nvgCreateImageMem(vg, 0, buffer);
-        if (handle <= 0) {
-            throw new IllegalStateException("Failed to create image: " + imgId);
+        boolean isSvg = false;
+        if (data.length > 5) {
+            String start = new String(data, 0, Math.min(100, data.length));
+            isSvg = start.contains("<svg") || start.startsWith("<?xml");
         }
-        imageHandles.put(imgId, handle);
+
+        if (isSvg) loadSvgImage(imgId, data);
+        else {
+            ByteBuffer buffer = toDirectBuffer(data);
+            imgBuffs.put(imgId, buffer);
+
+            int handle = nvgCreateImageMem(vg, 0, buffer);
+            if (handle <= 0)
+                throw new IllegalStateException("Failed to create image: " + imgId);
+
+            imgHandles.put(imgId, handle);
+        }
+    }
+
+    private void loadSvgImage(int imgId, byte[] svgData) {
+        svgSrc.put(imgId, svgData);
+        imgHandles.put(imgId, -1);
+    }
+
+    private int getColoredSvgImage(int imgId, float r, float g, float b) {
+        int ir = (int)(r * 255) & 0xFF;
+        int ig = (int)(g * 255) & 0xFF;
+        int ib = (int)(b * 255) & 0xFF;
+        String key = imgId + ":" + String.format("%02X%02X%02X", ir, ig, ib);
+
+        Integer cached = imgCache.get(key);
+        if (cached != null) return cached;
+
+        byte[] svgData = svgSrc.get(imgId);
+        if (svgData == null) return 0;
+
+        String hex = String.format("#%02X%02X%02X", ir, ig, ib);
+        String svgStr = new String(svgData).replace("currentColor", hex);
+        byte[] modData = svgStr.getBytes();
+
+        ByteBuffer svgBuf = MemoryUtil.memAlloc(modData.length + 1);
+        svgBuf.put(modData);
+        svgBuf.put((byte) 0);
+        svgBuf.flip();
+
+        ByteBuffer units = MemoryUtil.memASCII("px");
+        NSVGImage svg = nsvgParse(svgBuf, units, 96.0f);
+        MemoryUtil.memFree(units);
+        MemoryUtil.memFree(svgBuf);
+
+        if (svg == null) return 0;
+
+        int w = (int) svg.width();
+        int h = (int) svg.height();
+        if (w <= 0 || h <= 0) {
+            nsvgDelete(svg);
+            return 0;
+        }
+
+        int scale = 2;
+        int rw = w * scale;
+        int rh = h * scale;
+
+        long rasterizer = nsvgCreateRasterizer();
+        if (rasterizer == 0) {
+            nsvgDelete(svg);
+            return 0;
+        }
+
+        ByteBuffer pixels = MemoryUtil.memAlloc(rw * rh * 4);
+        nsvgRasterize(rasterizer, svg, 0, 0, scale, pixels, rw, rh, rw * 4);
+        nsvgDeleteRasterizer(rasterizer);
+        nsvgDelete(svg);
+
+        int handle = nvgCreateImageRGBA(vg, rw, rh, 0, pixels);
+        if (handle <= 0) {
+            MemoryUtil.memFree(pixels);
+            return 0;
+        }
+
+        imgCache.put(key, handle);
+        imgBuffs.put(imgId * 1000 + imgCache.size(), pixels);
+
+        return handle;
     }
 
     private void renderRectangle(RenderCmd c) {
@@ -170,10 +250,10 @@ public class UiRenderer {
     }
 
     private void renderText(RenderCmd c) {
-        Integer fontHandle = fontHandles.get(c.fontId);
-        if (fontHandle == null || c.text == null || c.text.isEmpty()) return;
+        Integer font = fontHandles.get(c.fontId);
+        if (font == null || c.text == null || c.text.isEmpty()) return;
 
-        nvgFontFaceId(vg, fontHandle);
+        nvgFontFaceId(vg, font);
 
         float fontSz = c.fontSz > 0 ? (float) c.fontSz : 16.0f;
         float lineH  = c.lineH > 0 ? (float) c.lineH : fontSz;
@@ -184,9 +264,8 @@ public class UiRenderer {
         nvgFillColor(vg, nvgRGBAf(c.r, c.g, c.b, c.a, nvgColor));
 
         int lines = 1;
-        for (int i = 0; i < c.text.length(); i++) {
+        for (int i = 0; i < c.text.length(); i++)
             if (c.text.charAt(i) == '\n') lines++;
-        }
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
             FloatBuffer asc  = stack.mallocFloat(1);
@@ -205,7 +284,6 @@ public class UiRenderer {
                 for (int i = 0; i <= c.text.length(); i++) {
                     if (i == c.text.length() || c.text.charAt(i) == '\n') {
                         if (i > start) nvgText(vg, c.x, y, c.text.substring(start, i));
-
                         y = y + lineH;
                         start = i + 1;
                     }
@@ -215,8 +293,14 @@ public class UiRenderer {
     }
 
     private void renderImage(RenderCmd c) {
-        Integer handle = imageHandles.get(c.imgId);
-        if (handle == null || handle <= 0) return;
+        Integer base = imgHandles.get(c.imgId);
+        if (base == null) return;
+
+        int handle;
+        if (base == -1) {
+            handle = getColoredSvgImage(c.imgId, c.r, c.g, c.b);
+            if (handle <= 0) return;
+        } else handle = base;
 
         nvgBeginPath(vg);
         nvgRoundedRectVarying(vg, c.x, c.y, c.w, c.h, c.rtl, c.rtr, c.rbr, c.rbl);
@@ -229,7 +313,7 @@ public class UiRenderer {
         ByteBuffer buffer = BufferUtils.createByteBuffer(bytes.length);
         buffer.put(bytes);
         buffer.flip();
-        
+
         return buffer;
     }
 
@@ -269,9 +353,8 @@ public class UiRenderer {
             glGetBooleanv(GL_DEPTH_WRITEMASK, depthMaskBuf);
             depthMask = depthMaskBuf.get(0) != 0;
 
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 4; i++)
                 glBindSampler(i, 0);
-            }
         }
 
         void restore() {

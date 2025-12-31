@@ -1,25 +1,27 @@
 use clay_layout::Color;
 
-pub const ROOT_BG:       Color = Color::u_rgb(244, 236, 227);
-pub const PANEL_BG:      Color = Color::u_rgb(232, 221, 210);
-pub const PANEL_BG_DARK: Color = Color::u_rgb(219, 207, 195);
-pub const DETAIL_BG:     Color = Color::u_rgb(239, 228, 217);
-pub const DETAIL_CARD:   Color = Color::u_rgb(250, 244, 238);
+pub const BG_MAIN:     Color = Color::u_rgb(0x19, 0x19, 0x18);
 
-pub const ACCENT:      Color = Color::u_rgb(176, 65, 32);
-pub const ACCENT_DARK: Color = Color::u_rgb(135, 46, 22);
+pub const BG_INACTIVE: Color = Color::u_rgb(0x2d, 0x2d, 0x2d);
+pub const BG_SELECTED: Color = Color::u_rgb(0x8d, 0x2e, 0x4c);
+pub const BG_HOVER:    Color = Color::u_rgb(0xa8, 0x42, 0x63);
 
-pub const ITEM_BG:          Color = Color::u_rgb(234, 138, 51);
-pub const ITEM_BG_HOVER:    Color = Color::u_rgb(244, 166, 81);
-pub const ITEM_BG_SELECTED: Color = Color::u_rgb(250, 190, 108);
+pub const TOGGLE_ENABLED: Color = Color::u_rgb(0xf6, 0xc7, 0xbd);
+pub const TOGGLE_HOVER:   Color = Color::u_rgb(0xff, 0xdd, 0xd6);
 
-pub const TEXT_DARK:  Color = Color::u_rgb(44, 24, 15);
-pub const TEXT_MUTED: Color = Color::u_rgb(124, 84, 64);
-pub const TEXT_LIGHT: Color = Color::u_rgb(255, 245, 238);
+pub const TEXT_PRIMARY:   Color = Color::u_rgb(0xff, 0xff, 0xff);
+pub const TEXT_SECONDARY: Color = Color::u_rgb(0xaa, 0xaa, 0xaa);
+pub const TEXT_MUTED:     Color = Color::u_rgb(0x77, 0x77, 0x77);
 
-pub const SCROLL_HANDLE: Color = Color::u_rgb(122, 81, 60);
+pub const SLIDER_BG:      Color = Color::u_rgb(0x3a, 0x3a, 0x3a);
+pub const SLIDER_HANDLE:  Color = Color::u_rgb(0xf6, 0xc7, 0xbd);
+pub const SLIDER_FILL:    Color = Color::u_rgb(0x8d, 0x2e, 0x4c);
 
-pub const NEUTRAL: Color = Color::u_rgb(100, 100, 100);
+pub const WINDOW_BORDER:  Color = Color::u_rgb(0x3a, 0x3a, 0x3a);
+pub const TITLE_BAR:      Color = Color::u_rgb(0x22, 0x22, 0x22);
 
-pub const WINDOW_BORDER: Color = Color::u_rgb(160, 122, 98);
-pub const TITLE_BAR_BG:  Color = Color::u_rgb(92, 52, 36);
+pub const ICON_INACTIVE:  Color = Color::u_rgb(0x88, 0x88, 0x88);
+pub const ICON_ACTIVE:    Color = Color::u_rgb(0xf6, 0xc7, 0xbd);
+pub const ICON_HOVER:     Color = Color::u_rgb(0xff, 0xdd, 0xd6);
+
+pub const MODULE_HOVER:   Color = Color::u_rgb(0x3d, 0x3d, 0x3d);

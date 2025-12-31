@@ -1,5 +1,7 @@
 use robusta_jni::jni::{JNIEnv, objects::{JObject, JValue}, sys::jobject};
 
+use super::Chunk;
+
 pub struct World<'a> {
     env: &'a JNIEnv<'a>,
     obj: JObject<'a>,
@@ -13,26 +15,328 @@ impl<'a> World<'a> {
         }
     }
 
-    pub fn is_block_replaceable(&self, x: i32, y: i32, z: i32) -> bool {
-        let block_pos = match self.env.find_class("net/minecraft/core/BlockPos")
+    pub fn env(&self) -> &JNIEnv<'a> {
+        self.env
+    }
+
+    pub fn loaded_chunks(&self) -> Vec<Chunk<'a>> {
+        let list = match self.env.call_static_method(
+            "club/pindour/world/WorldUtils",
+            "getLoadedChunks",
+            "()Ljava/util/List;",
+            &[],
+        ).and_then(|v| v.l()) {
+            Ok(l) => l,
+            Err(_) => return Vec::new(),
+        };
+
+        let size = self.env.call_method(list, "size", "()I", &[])
+            .and_then(|v| v.i())
+            .unwrap_or(0);
+
+        let mut out = Vec::with_capacity(size as usize);
+        for i in 0..size {
+            let chunk = match self.env.call_method(
+                list,
+                "get",
+                "(I)Ljava/lang/Object;",
+                &[JValue::Int(i)],
+            ).and_then(|v| v.l()) {
+                Ok(c) => c,
+                Err(_) => continue,
+            };
+            out.push(Chunk::new(self.env, chunk.into_inner()));
+        }
+
+        out
+    }
+
+    fn block_pos(&self, x: i32, y: i32, z: i32) -> Option<JObject<'a>> {
+        self.env.find_class("net/minecraft/core/BlockPos")
             .and_then(|cls| self.env.new_object(
                 cls,
                 "(III)V",
                 &[JValue::Int(x), JValue::Int(y), JValue::Int(z)],
             ))
-        {
-            Ok(pos) => pos,
-            Err(_) => return false,
-        };
+            .ok()
+    }
 
-        let state = match self.env.call_method(
+    fn block_state(&self, x: i32, y: i32, z: i32) -> Option<JObject<'a>> {
+        let pos = self.block_pos(x, y, z)?;
+        self.env.call_method(
             self.obj,
             "getBlockState",
             "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
-            &[JValue::Object(block_pos)],
+            &[JValue::Object(pos)],
+        ).and_then(|v| v.l()).ok()
+    }
+
+    pub fn block_state_obj(&self, x: i32, y: i32, z: i32) -> Option<JObject<'a>> {
+        self.block_state(x, y, z)
+    }
+
+    pub fn block_entity_pos(&self, be: jobject) -> Option<(i32, i32, i32)> {
+        let be_obj = JObject::from(be);
+        let pos = self.env.call_method(
+            be_obj,
+            "getBlockPos",
+            "()Lnet/minecraft/core/BlockPos;",
+            &[],
+        ).and_then(|v| v.l()).ok()?;
+
+        let x = self.env.call_method(pos, "getX", "()I", &[])
+            .and_then(|v| v.i())
+            .ok()?;
+        let y = self.env.call_method(pos, "getY", "()I", &[])
+            .and_then(|v| v.i())
+            .ok()?;
+        let z = self.env.call_method(pos, "getZ", "()I", &[])
+            .and_then(|v| v.i())
+            .ok()?;
+
+        Some((x, y, z))
+    }
+
+    pub fn is_in_bounds(&self, x: i32, y: i32, z: i32) -> bool {
+        let pos = match self.block_pos(x, y, z) {
+            Some(p) => p,
+            None => return false,
+        };
+
+        self.env.call_method(
+            self.obj,
+            "isInValidBounds",
+            "(Lnet/minecraft/core/BlockPos;)Z",
+            &[JValue::Object(pos)],
+        ).and_then(|v| v.z()).unwrap_or(false)
+    }
+
+    pub fn min_y(&self) -> i32 {
+        self.env.call_method(self.obj, "getMinY", "()I", &[])
+            .and_then(|v| v.i())
+            .unwrap_or(0)
+    }
+
+    pub fn max_y(&self) -> i32 {
+        let min = self.min_y();
+        let height = self.env.call_method(self.obj, "getHeight", "()I", &[])
+            .and_then(|v| v.i())
+            .unwrap_or(0);
+        min + height - 1
+    }
+
+    pub fn chunk_at(&self, x: i32, y: i32, z: i32) -> Option<Chunk<'a>> {
+        let pos = self.block_pos(x, y, z)?;
+        let chunk = self.env.call_method(
+            self.obj,
+            "getChunkAt",
+            "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/chunk/LevelChunk;",
+            &[JValue::Object(pos)],
+        ).and_then(|v| v.l()).ok()?;
+
+        Some(Chunk::new(self.env, chunk.into_inner()))
+    }
+
+    pub fn block_id(&self, x: i32, y: i32, z: i32) -> i32 {
+        let state = match self.block_state(x, y, z) {
+            Some(s) => s,
+            None => return 0,
+        };
+
+        let block_cls = match self.env.find_class("net/minecraft/world/level/block/Block") {
+            Ok(c) => c,
+            Err(_) => return 0,
+        };
+
+        self.env.call_static_method(
+            block_cls,
+            "getId",
+            "(Lnet/minecraft/world/level/block/state/BlockState;)I",
+            &[JValue::Object(state)],
+        ).and_then(|v| v.i()).unwrap_or(0)
+    }
+
+    pub fn block_id_of(&self, field: &str) -> i32 {
+        let blocks_cls = match self.env.find_class("net/minecraft/world/level/block/Blocks") {
+            Ok(c) => c,
+            Err(_) => return 0,
+        };
+
+        let block = match self.env.get_static_field(
+            blocks_cls,
+            field,
+            "Lnet/minecraft/world/level/block/Block;",
+        ).and_then(|v| v.l()) {
+            Ok(b) => b,
+            Err(_) => return 0,
+        };
+
+        let state = match self.env.call_method(
+            block,
+            "defaultBlockState",
+            "()Lnet/minecraft/world/level/block/state/BlockState;",
+            &[],
+        ).and_then(|v| v.l()) {
+            Ok(s) => s,
+            Err(_) => return 0,
+        };
+
+        let block_cls = match self.env.find_class("net/minecraft/world/level/block/Block") {
+            Ok(c) => c,
+            Err(_) => return 0,
+        };
+
+        self.env.call_static_method(
+            block_cls,
+            "getId",
+            "(Lnet/minecraft/world/level/block/state/BlockState;)I",
+            &[JValue::Object(state)],
+        ).and_then(|v| v.i()).unwrap_or(0)
+    }
+
+    pub fn is_air(&self, x: i32, y: i32, z: i32) -> bool {
+        let state = match self.block_state(x, y, z) {
+            Some(s) => s,
+            None => return false,
+        };
+
+        self.env.call_method(state, "isAir", "()Z", &[])
+            .and_then(|v| v.z())
+            .unwrap_or(false)
+    }
+
+    pub fn is_tag(&self, x: i32, y: i32, z: i32, tag_field: &str) -> bool {
+        let state = match self.block_state(x, y, z) {
+            Some(s) => s,
+            None => return false,
+        };
+
+        let tags_cls = match self.env.find_class("net/minecraft/tags/BlockTags") {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+
+        let tag = match self.env.get_static_field(
+            tags_cls,
+            tag_field,
+            "Lnet/minecraft/tags/TagKey;",
+        ).and_then(|v| v.l()) {
+            Ok(t) => t,
+            Err(_) => return false,
+        };
+
+        self.env.call_method(
+            state,
+            "is",
+            "(Lnet/minecraft/tags/TagKey;)Z",
+            &[JValue::Object(tag)],
+        ).and_then(|v| v.z()).unwrap_or(false)
+    }
+
+    pub fn is_solid_render(&self, x: i32, y: i32, z: i32) -> bool {
+        let state = match self.block_state(x, y, z) {
+            Some(s) => s,
+            None => return false,
+        };
+
+        self.env.call_method(state, "isSolidRender", "()Z", &[])
+            .and_then(|v| v.z())
+            .unwrap_or(false)
+    }
+
+    pub fn is_face_full_up(&self, x: i32, y: i32, z: i32) -> bool {
+        let state = match self.block_state(x, y, z) {
+            Some(s) => s,
+            None => return false,
+        };
+
+        let pos = match self.block_pos(x, y, z) {
+            Some(p) => p,
+            None => return false,
+        };
+
+        let shape = match self.env.call_method(
+            state,
+            "getShape",
+            "(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
+            &[JValue::Object(self.obj), JValue::Object(pos)],
         ).and_then(|v| v.l()) {
             Ok(s) => s,
             Err(_) => return false,
+        };
+
+        let dir_cls = match self.env.find_class("net/minecraft/core/Direction") {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+
+        let up = match self.env.get_static_field(
+            dir_cls,
+            "UP",
+            "Lnet/minecraft/core/Direction;",
+        ).and_then(|v| v.l()) {
+            Ok(d) => d,
+            Err(_) => return false,
+        };
+
+        let block_cls = match self.env.find_class("net/minecraft/world/level/block/Block") {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+
+        self.env.call_static_method(
+            block_cls,
+            "isFaceFull",
+            "(Lnet/minecraft/world/phys/shapes/VoxelShape;Lnet/minecraft/core/Direction;)Z",
+            &[JValue::Object(shape), JValue::Object(up)],
+        ).and_then(|v| v.z()).unwrap_or(false)
+    }
+
+    pub fn is_vibration_occluded(
+        &self,
+        sx: f64, sy: f64, sz: f64,
+        dx: f64, dy: f64, dz: f64,
+    ) -> bool {
+        let vec_cls = match self.env.find_class("net/minecraft/world/phys/Vec3") {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+
+        let from = match self.env.new_object(
+            vec_cls,
+            "(DDD)V",
+            &[JValue::Double(sx), JValue::Double(sy), JValue::Double(sz)],
+        ) {
+            Ok(v) => v,
+            Err(_) => return false,
+        };
+
+        let to = match self.env.new_object(
+            vec_cls,
+            "(DDD)V",
+            &[JValue::Double(dx), JValue::Double(dy), JValue::Double(dz)],
+        ) {
+            Ok(v) => v,
+            Err(_) => return false,
+        };
+
+        let util_cls = match self.env.find_class("net/minecraft/world/level/gameevent/vibrations/VibrationSystem$Listener") {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+
+        self.env.call_static_method(
+            util_cls,
+            "isOccluded",
+            "(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;)Z",
+            &[JValue::Object(self.obj), JValue::Object(from), JValue::Object(to)],
+        ).and_then(|v| v.z()).unwrap_or(false)
+    }
+
+    pub fn is_block_replaceable(&self, x: i32, y: i32, z: i32) -> bool {
+        let state = match self.block_state(x, y, z) {
+            Some(s) => s,
+            None => return false,
         };
 
         self.env.call_method(state, "canBeReplaced", "()Z", &[])
@@ -41,25 +345,9 @@ impl<'a> World<'a> {
     }
 
     pub fn is_block_liquid(&self, x: i32, y: i32, z: i32) -> bool {
-        let block_pos = match self.env.find_class("net/minecraft/core/BlockPos")
-            .and_then(|cls| self.env.new_object(
-                cls,
-                "(III)V",
-                &[JValue::Int(x), JValue::Int(y), JValue::Int(z)],
-            ))
-        {
-            Ok(pos) => pos,
-            Err(_) => return false,
-        };
-
-        let state = match self.env.call_method(
-            self.obj,
-            "getBlockState",
-            "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
-            &[JValue::Object(block_pos)],
-        ).and_then(|v| v.l()) {
-            Ok(s) => s,
-            Err(_) => return false,
+        let state = match self.block_state(x, y, z) {
+            Some(s) => s,
+            None => return false,
         };
 
         self.env.call_method(state, "liquid", "()Z", &[])

@@ -1,4 +1,4 @@
-package club.pindour.mixin;
+package club.pindour.mixin.input;
 
 import club.pindour.ui.UiManager;
 import net.minecraft.client.KeyboardHandler;
@@ -14,8 +14,7 @@ import static org.lwjgl.glfw.GLFW.*;
 public class KeyboardMixin {
     @Inject(method = "keyPress", at = @At("HEAD"))
     private void onKey(long handle, int action, KeyEvent event, CallbackInfo ci) {
-        if (event.key() == GLFW_KEY_RIGHT_SHIFT && action == GLFW_PRESS) {
+        if (event.key() == GLFW_KEY_RIGHT_SHIFT && action == GLFW_PRESS)
             UiManager.getInstance().toggle();
-        }
     }
 }

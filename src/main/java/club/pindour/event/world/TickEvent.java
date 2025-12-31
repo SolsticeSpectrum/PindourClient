@@ -1,4 +1,4 @@
-package club.pindour.event;
+package club.pindour.event.world;
 
 public class TickEvent {
     public static class Pre extends TickEvent {

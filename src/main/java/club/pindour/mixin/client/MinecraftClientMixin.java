@@ -1,7 +1,7 @@
-package club.pindour.mixin;
+package club.pindour.mixin.client;
 
 import club.pindour.Client;
-import club.pindour.event.TickEvent;
+import club.pindour.event.world.TickEvent;
 import club.pindour.ui.UiManager;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;

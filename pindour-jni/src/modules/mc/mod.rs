@@ -1,10 +1,12 @@
 mod player;
 mod world;
 mod input;
+mod chunk;
 
 pub use input::Input;
 pub use player::Player;
 pub use world::World;
+pub use chunk::Chunk;
 
 use robusta_jni::jni::{JNIEnv, objects::JObject, sys::jobject};
 
@@ -42,4 +44,5 @@ impl Minecraft {
     pub fn input(&self) -> Input<'_> {
         Input::new(&self.env, self.options_ptr)
     }
+
 }

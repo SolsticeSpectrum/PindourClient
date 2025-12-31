@@ -7,20 +7,25 @@ use clay_layout::{
     grow,
 };
 
+use crate::modules::{Module, Setting};
 use crate::ui::{sizing::*, theme, Layout, UiState};
 use super::common::text_cfg;
-use super::{details_panel, sidebar};
+use super::{category_sidebar, modules, settings};
 
-pub fn window_frame<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
+pub fn window_frame_with_modules<'a>(
+    clay: &mut Layout<'a>,
+    state: &mut UiState,
+    modules: &mut [Box<dyn Module>],
+) {
     let s    = state.scales;
-    let pos  = state.window_pos;
-    let size = state.window_size;
+    let pos  = state.win_pos;
+    let size = state.win_size;
 
-    let border          = s.u(ScaleType::Square, 2);
-    let corner_radius   = s.f(ScaleType::Square, RADIUS_XL);
-    let title_bar_h     = s.f(ScaleType::Y, TITLE_BAR_H);
-    let content_padding = s.f(ScaleType::Y, GAP_XL as f32);
-    let content_h       = (size.y - title_bar_h - content_padding * 2.0).max(0.0);
+    let border    = s.u(ScaleType::Square, 1);
+    let radius    = s.f(ScaleType::Square, RADIUS_LG);
+    let title_h   = s.f(ScaleType::Y, TITLE_BAR_H);
+    let pad       = s.f(ScaleType::Y, PAD_MD as f32);
+    let content_h = (size.y - title_h - pad * 2.0).max(0.0);
 
     let mut window = Declaration::new();
     window
@@ -38,9 +43,9 @@ pub fn window_frame<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
         .width(fixed!(size.x))
         .height(fixed!(size.y))
         .end()
-        .background_color(theme::ROOT_BG)
+        .background_color(theme::BG_MAIN)
         .corner_radius()
-        .all(corner_radius)
+        .all(radius)
         .end()
         .border()
         .all_directions(border)
@@ -50,16 +55,7 @@ pub fn window_frame<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
     clay.with(&window, |clay| {
         window_title_bar(clay, state);
 
-        let padding_x  = s.f(ScaleType::X, GAP_XL as f32);
-        let gap_x      = padding_x;
-        let inner_w    = (size.x - padding_x * 2.0).max(0.0);
-        let available_w = (inner_w - gap_x).max(0.0);
-
-        let sidebar_ratio = if available_w < 400.0 { 0.32 } else { 0.38 };
-        let min_sidebar   = 140.0_f32.min(available_w * 0.4);
-        let max_sidebar   = 260.0_f32.min(available_w * 0.42);
-        let sidebar_w     = (available_w * sidebar_ratio).clamp(min_sidebar, max_sidebar);
-        let details_w     = (available_w - sidebar_w).max(0.0);
+        let _gap = s.f(ScaleType::X, GAP_SM as f32);
 
         let mut content = Declaration::new();
         content
@@ -67,16 +63,61 @@ pub fn window_frame<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
             .layout()
             .direction(LayoutDirection::LeftToRight)
             .width(fixed!(size.x))
-            .height(fixed!(content_h + content_padding * 2.0))
-            .padding(s.pad_all(GAP_XL))
-            .child_gap(s.u(ScaleType::X, GAP_XL))
+            .height(fixed!(content_h + pad * 2.0))
+            .padding(s.pad(PAD_SM, PAD_SM, PAD_MD, PAD_MD))
+            .child_gap(s.u(ScaleType::X, GAP_SM))
             .end()
             .clip(true, true, Vector2::new(0.0, 0.0));
 
         clay.with(&content, |clay| {
-            sidebar(clay, state, sidebar_w, content_h);
-            let selected = &state.users[state.selected_user];
-            details_panel(clay, state, selected, content_h, details_w);
+            category_sidebar(clay, state, content_h);
+
+            let mod_res = modules::module_list(
+                clay,
+                state,
+                modules,
+                state.sel_cat,
+                content_h,
+            );
+
+            if mod_res.sel_idx != state.sel_mod {
+                state.sel_mod = mod_res.sel_idx;
+            }
+
+            let sel_mod = state.sel_mod.and_then(|idx| modules.get(idx).map(|m| m.as_ref()));
+            let mod_enabled = sel_mod.map(|m| m.is_enabled()).unwrap_or(false);
+            let settings: Vec<Setting> = sel_mod
+                .map(|m| m.settings().to_vec())
+                .unwrap_or_default();
+
+            let settings_res = settings::settings_panel(
+                clay,
+                state,
+                sel_mod,
+                mod_enabled,
+                &settings,
+                content_h,
+            );
+
+            if let Some(idx) = state.sel_mod {
+                if settings_res.toggle {
+                    if let Some(module) = modules.get_mut(idx) {
+                        module.toggle();
+                    }
+                }
+
+                if let Some(module) = modules.get_mut(idx) {
+                    for (set_idx, change) in settings_res.changes {
+                        if let Some(setting) = module.settings_mut().get_mut(set_idx) {
+                            match change {
+                            settings::SettingChange::Bool(v) => setting.set_bool(v),
+                            settings::SettingChange::Float(v) => setting.set_float(v),
+                            settings::SettingChange::Enum(v) => setting.set_enum(v),
+                            }
+                        }
+                    }
+                }
+            }
         });
 
         window_resize_handles(clay, state);
@@ -86,7 +127,7 @@ pub fn window_frame<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
 fn window_title_bar<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
     let s = state.scales;
     let title_id = clay.id("WindowTitleBar");
-    state.window_title_id = Some(title_id.id);
+    state.title_id = Some(title_id.id);
 
     let mut bar = Declaration::new();
     bar.id(title_id)
@@ -94,26 +135,26 @@ fn window_title_bar<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
         .direction(LayoutDirection::LeftToRight)
         .width(grow!())
         .height(fixed!(s.f(ScaleType::Y, TITLE_BAR_H)))
-        .padding(s.pad(PAD_LG, PAD_LG, GAP_SM, GAP_SM))
+        .padding(s.pad(PAD_LG, PAD_LG, PAD_SM, PAD_SM))
         .child_alignment(Alignment::new(LayoutAlignmentX::Left, LayoutAlignmentY::Center))
         .end()
-        .background_color(theme::TITLE_BAR_BG)
+        .background_color(theme::TITLE_BAR)
         .corner_radius()
-        .top_left(s.f(ScaleType::Square, RADIUS_XL))
-        .top_right(s.f(ScaleType::Square, RADIUS_XL))
+        .top_left(s.f(ScaleType::Square, RADIUS_LG))
+        .top_right(s.f(ScaleType::Square, RADIUS_LG))
         .end();
 
     clay.with(&bar, |clay| {
-        clay.text("Clay Panel", text_cfg(s, FONT_MD, theme::TEXT_LIGHT));
+        clay.text("Pindour Client", text_cfg(s, FONT_MD, theme::TEXT_PRIMARY));
     });
 }
 
 fn window_resize_handles<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
     let s    = state.scales;
-    let size = state.window_size;
+    let size = state.win_size;
 
-    let edge        = s.f(ScaleType::Square, 12.0);
-    let corner      = s.f(ScaleType::Square, 20.0);
+    let edge        = s.f(ScaleType::Square, 10.0);
+    let corner      = s.f(ScaleType::Square, 16.0);
     let extend      = s.f(ScaleType::Square, 4.0);
     let transparent = Color::u_rgba(0, 0, 0, 0);
 
@@ -139,28 +180,28 @@ fn window_resize_handles<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
         id.id
     };
 
-    state.window_resize_left_id = Some(handle(
+    state.rsz_l_id = Some(handle(
         clay,
         "ResizeL",
         Vector2::new(-extend, corner),
         edge,
         size.y - corner * 2.0,
     ));
-    state.window_resize_right_id = Some(handle(
+    state.rsz_r_id = Some(handle(
         clay,
         "ResizeR",
         Vector2::new(size.x - edge + extend, corner),
         edge,
         size.y - corner * 2.0,
     ));
-    state.window_resize_top_id = Some(handle(
+    state.rsz_t_id = Some(handle(
         clay,
         "ResizeT",
         Vector2::new(corner, -extend),
         size.x - corner * 2.0,
         edge,
     ));
-    state.window_resize_bottom_id = Some(handle(
+    state.rsz_b_id = Some(handle(
         clay,
         "ResizeB",
         Vector2::new(corner, size.y - edge + extend),
@@ -168,28 +209,28 @@ fn window_resize_handles<'a>(clay: &mut Layout<'a>, state: &mut UiState) {
         edge,
     ));
 
-    state.window_resize_tl_id = Some(handle(
+    state.rsz_tl_id = Some(handle(
         clay,
         "ResizeTL",
         Vector2::new(-extend, -extend),
         corner,
         corner,
     ));
-    state.window_resize_tr_id = Some(handle(
+    state.rsz_tr_id = Some(handle(
         clay,
         "ResizeTR",
         Vector2::new(size.x - corner + extend, -extend),
         corner,
         corner,
     ));
-    state.window_resize_bl_id = Some(handle(
+    state.rsz_bl_id = Some(handle(
         clay,
         "ResizeBL",
         Vector2::new(-extend, size.y - corner + extend),
         corner,
         corner,
     ));
-    state.window_resize_br_id = Some(handle(
+    state.rsz_br_id = Some(handle(
         clay,
         "ResizeBR",
         Vector2::new(size.x - corner + extend, size.y - corner + extend),

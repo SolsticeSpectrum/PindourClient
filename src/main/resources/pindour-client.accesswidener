@@ -2,3 +2,4 @@ accessWidener	v2	official
 
 accessible   method  com/mojang/blaze3d/pipeline/RenderPipeline$Builder <init> ()V
 accessible   method  com/mojang/blaze3d/pipeline/RenderPipeline$Builder withSnippet (Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;)V
+accessible   method  net/minecraft/world/level/gameevent/vibrations/VibrationSystem$Listener isOccluded (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;)Z

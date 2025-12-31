@@ -1,60 +1,231 @@
 pub mod mc;
-mod fly;
+pub mod movement;
+pub mod render;
+pub mod render3d;
 
-pub use fly::Fly;
 pub use mc::Minecraft;
+pub use movement::Fly;
+pub use render::SculkEsp;
+pub use render3d::{Color, Render3Cmd, Render3d};
 
 use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
 pub enum Setting {
-    Toggle { name: &'static str, value: bool },
-    Slider { name: &'static str, value: f32, min: f32, max: f32 },
+    Bool {
+        name: &'static str,
+        description: &'static str,
+        value: bool,
+    },
+    Int {
+        name: &'static str,
+        description: &'static str,
+        value: i32,
+        min: i32,
+        max: i32,
+    },
+    Float {
+        name: &'static str,
+        description: &'static str,
+        value: f32,
+        min: f32,
+        max: f32,
+        decimals: u8,
+    },
+    String {
+        name: &'static str,
+        description: &'static str,
+        value: std::string::String,
+        placeholder: &'static str,
+    },
+    Enum {
+        name: &'static str,
+        description: &'static str,
+        value: usize,
+        options: &'static [&'static str],
+    },
 }
 
 impl Setting {
+    pub fn bool(name: &'static str, description: &'static str, default: bool) -> Self {
+        Setting::Bool { name, description, value: default }
+    }
+
+    pub fn int(
+        name: &'static str,
+        description: &'static str,
+        default: i32,
+        min: i32,
+        max: i32,
+    ) -> Self {
+        Setting::Int { name, description, value: default, min, max }
+    }
+
+    pub fn float(
+        name: &'static str,
+        description: &'static str,
+        default: f32,
+        min: f32,
+        max: f32,
+        decimals: u8,
+    ) -> Self {
+        Setting::Float { name, description, value: default, min, max, decimals }
+    }
+
+    pub fn string(
+        name: &'static str,
+        description: &'static str,
+        default: &str,
+        placeholder: &'static str,
+    ) -> Self {
+        Setting::String { name, description, value: default.to_string(), placeholder }
+    }
+
+    pub fn enum_setting(
+        name: &'static str,
+        description: &'static str,
+        default: usize,
+        options: &'static [&'static str],
+    ) -> Self {
+        Setting::Enum { name, description, value: default, options }
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
-            Setting::Toggle { name, .. } => name,
-            Setting::Slider { name, .. } => name,
+            Setting::Bool { name, .. }   => name,
+            Setting::Int { name, .. }    => name,
+            Setting::Float { name, .. }  => name,
+            Setting::String { name, .. } => name,
+            Setting::Enum { name, .. }   => name,
+        }
+    }
+
+    pub fn description(&self) -> &'static str {
+        match self {
+            Setting::Bool { description, .. }   => description,
+            Setting::Int { description, .. }    => description,
+            Setting::Float { description, .. }  => description,
+            Setting::String { description, .. } => description,
+            Setting::Enum { description, .. }   => description,
         }
     }
 
     pub fn get_bool(&self) -> Option<bool> {
         match self {
-            Setting::Toggle { value, .. } => Some(*value),
+            Setting::Bool { value, .. } => Some(*value),
             _ => None,
         }
     }
 
-    pub fn get_f32(&self) -> Option<f32> {
+    pub fn get_int(&self) -> Option<i32> {
         match self {
-            Setting::Slider { value, .. } => Some(*value),
+            Setting::Int { value, .. } => Some(*value),
+            _ => None,
+        }
+    }
+
+    pub fn get_float(&self) -> Option<f32> {
+        match self {
+            Setting::Float { value, .. } => Some(*value),
+            _ => None,
+        }
+    }
+
+    pub fn get_string(&self) -> Option<&str> {
+        match self {
+            Setting::String { value, .. } => Some(value.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn get_enum(&self) -> Option<usize> {
+        match self {
+            Setting::Enum { value, .. } => Some(*value),
+            _ => None,
+        }
+    }
+
+    pub fn get_enum_str(&self) -> Option<&'static str> {
+        match self {
+            Setting::Enum { value, options, .. } => options.get(*value).copied(),
             _ => None,
         }
     }
 
     pub fn set_bool(&mut self, new_value: bool) {
-        if let Setting::Toggle { value, .. } = self {
+        if let Setting::Bool { value, .. } = self {
             *value = new_value;
         }
     }
 
-    pub fn set_f32(&mut self, new_value: f32) {
-        if let Setting::Slider { value, min, max, .. } = self {
+    pub fn set_int(&mut self, new_value: i32) {
+        if let Setting::Int { value, min, max, .. } = self {
             *value = new_value.clamp(*min, *max);
+        }
+    }
+
+    pub fn set_float(&mut self, new_value: f32) {
+        if let Setting::Float { value, min, max, .. } = self {
+            *value = new_value.clamp(*min, *max);
+        }
+    }
+
+    pub fn set_string(&mut self, new_value: String) {
+        if let Setting::String { value, .. } = self {
+            *value = new_value;
+        }
+    }
+
+    pub fn set_enum(&mut self, new_value: usize) {
+        if let Setting::Enum { value, options, .. } = self {
+            if new_value < options.len() {
+                *value = new_value;
+            }
         }
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Category {
-    Movement,
     Combat,
-    Render,
     Player,
+    Movement,
+    Render,
     World,
     Misc,
+}
+
+impl Category {
+    pub const ALL: [Category; 6] = [
+        Category::Combat,
+        Category::Player,
+        Category::Movement,
+        Category::Render,
+        Category::World,
+        Category::Misc,
+    ];
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Category::Combat   => "Combat",
+            Category::Player   => "Player",
+            Category::Movement => "Movement",
+            Category::Render   => "Render",
+            Category::World    => "World",
+            Category::Misc     => "Misc",
+        }
+    }
+
+    pub fn icon(&self) -> &'static str {
+        match self {
+            Category::Combat   => "combat",
+            Category::Player   => "player",
+            Category::Movement => "movement",
+            Category::Render   => "render",
+            Category::World    => "world",
+            Category::Misc     => "misc",
+        }
+    }
 }
 
 pub trait Module: Debug + Send + Sync {
@@ -68,11 +239,8 @@ pub trait Module: Debug + Send + Sync {
     fn toggle(&mut self) {
         let enabled = !self.is_enabled();
         self.set_enabled(enabled);
-        if enabled {
-            self.on_enable();
-        } else {
-            self.on_disable();
-        }
+        if enabled { self.on_enable(); }
+        else { self.on_disable(); }
     }
 
     fn settings(&self) -> &[Setting] { &[] }
@@ -81,7 +249,9 @@ pub trait Module: Debug + Send + Sync {
     fn on_enable(&mut self) {}
     fn on_disable(&mut self) {}
 
+    fn update(&mut self, _mc: &Minecraft) {}
     fn on_tick(&mut self, mc: &Minecraft);
+    fn on_render3d(&mut self, _mc: &Minecraft, _r: &mut Render3d) {}
 }
 
 pub struct Modules {
@@ -97,6 +267,7 @@ impl Modules {
 
     fn init(&mut self) {
         self.register(Fly::new());
+        self.register(SculkEsp::new());
     }
 
     pub fn register<M: Module + 'static>(&mut self, module: M) {
@@ -115,25 +286,45 @@ impl Modules {
                 return Some(module.as_mut());
             }
         }
-        
+
         None
+    }
+
+    pub fn by_category(&self, category: Category) -> Vec<&dyn Module> {
+        self.modules.iter()
+            .filter(|m| m.category() == category)
+            .map(|m| m.as_ref())
+            .collect()
     }
 
     pub fn on_tick(&mut self, mc: &Minecraft) {
         for module in &mut self.modules {
+            module.update(mc);
+
             if module.is_enabled() {
                 module.on_tick(mc);
             }
         }
     }
 
-    pub fn all(&self) -> &[Box<dyn Module>] {
-        &self.modules
+    pub fn on_render3d(&mut self, mc: &Minecraft, r: &mut Render3d) {
+        for module in &mut self.modules {
+            if module.is_enabled() {
+                module.on_render3d(mc, r);
+            }
+        }
+    }
+
+    pub fn all(&self) -> &[Box<dyn Module>] { &self.modules }
+    pub fn all_mut(&mut self) -> &mut [Box<dyn Module>] { &mut self.modules }
+
+    pub fn toggle_module(&mut self, name: &str) {
+        if let Some(module) = self.get_mut(name) {
+            module.toggle();
+        }
     }
 }
 
 impl Default for Modules {
-    fn default() -> Self {
-        Self::new()
-    }
+    fn default() -> Self { Self::new() }
 }

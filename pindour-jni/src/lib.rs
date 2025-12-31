@@ -1,7 +1,11 @@
 mod ui;
 pub mod modules;
 
-use clay_layout::{Clay, id::Id, math::{Dimensions, Vector2}};
+use clay_layout::{
+    id::Id,
+    math::{Dimensions, Vector2},
+    Clay,
+};
 use robusta_jni::bridge;
 use robusta_jni::convert::{Signature, TryIntoJavaValue};
 use robusta_jni::jni::{
@@ -12,7 +16,7 @@ use robusta_jni::jni::{
 
 use std::sync::Mutex;
 
-use modules::{Minecraft, Modules};
+use modules::{Minecraft, Modules, Render3Cmd, Render3d};
 use ui::{TextMeasureState, UiState};
 
 static MODULES: Mutex<Option<Modules>> = Mutex::new(None);
@@ -33,25 +37,25 @@ struct Instance {
 
 #[derive(Clone)]
 struct RenderCmd {
-    x:         f32,
-    y:         f32,
-    w:         f32,
-    h:         f32,
-    r:         f32,
-    g:         f32,
-    b:         f32,
-    a:         f32,
-    rtl:       f32,
-    rtr:       f32,
-    rbl:       f32,
-    rbr:       f32,
-    border_w:  f32,
-    typ:       u8,
-    text:      String,
-    font_id:   u16,
-    font_sz:   u16,
-    line_h:    u16,
-    img_id:    i32,
+    x:        f32,
+    y:        f32,
+    w:        f32,
+    h:        f32,
+    r:        f32,
+    g:        f32,
+    b:        f32,
+    a:        f32,
+    rtl:      f32,
+    rtr:      f32,
+    rbl:      f32,
+    rbr:      f32,
+    border_w: f32,
+    typ:      u8,
+    text:     String,
+    font_id:  u16,
+    font_sz:  u16,
+    line_h:   u16,
+    img_id:   i32,
 }
 
 impl Signature for RenderCmd {
@@ -67,10 +71,10 @@ impl<'env> TryIntoJavaValue<'env> for RenderCmd {
             "club/pindour/ui/RenderCmd",
             "(FFFFFFFFFFFFFILjava/lang/String;IIII)V",
             &[
-                JValue::Float(self.x), JValue::Float(self.y),
-                JValue::Float(self.w), JValue::Float(self.h),
-                JValue::Float(self.r), JValue::Float(self.g),
-                JValue::Float(self.b), JValue::Float(self.a),
+                JValue::Float(self.x),   JValue::Float(self.y),
+                JValue::Float(self.w),   JValue::Float(self.h),
+                JValue::Float(self.r),   JValue::Float(self.g),
+                JValue::Float(self.b),   JValue::Float(self.a),
                 JValue::Float(self.rtl), JValue::Float(self.rtr),
                 JValue::Float(self.rbl), JValue::Float(self.rbr),
                 JValue::Float(self.border_w),
@@ -85,14 +89,37 @@ impl<'env> TryIntoJavaValue<'env> for RenderCmd {
     }
 }
 
+impl Signature for Render3Cmd {
+    const SIG_TYPE: &'static str = "Lclub/pindour/render/RenderCmd3d;";
+}
+
+impl<'env> TryIntoJavaValue<'env> for Render3Cmd {
+    type Target = JObject<'env>;
+
+    fn try_into(self, env: &JNIEnv<'env>) -> JniResult<Self::Target> {
+        env.new_object(
+            "club/pindour/render/RenderCmd3d",
+            "(IFFFFFFIIIIZ)V",
+            &[
+                JValue::Int(self.typ as i32),
+                JValue::Float(self.x1), JValue::Float(self.y1), JValue::Float(self.z1),
+                JValue::Float(self.x2), JValue::Float(self.y2), JValue::Float(self.z2),
+                JValue::Int(self.r as i32), JValue::Int(self.g as i32),
+                JValue::Int(self.b as i32), JValue::Int(self.a as i32),
+                JValue::Bool(self.depth.into()),
+            ],
+        )
+    }
+}
+
 fn convert_commands<'a>(
-    cmds: impl Iterator<Item = clay_layout::render_commands::RenderCommand<'a, ui::ImageAsset, ()>>
+    cmds: impl Iterator<Item = clay_layout::render_commands::RenderCommand<'a, ui::ImageAsset, ()>>,
 ) -> Vec<RenderCmd> {
     use clay_layout::render_commands::{CornerRadii, RenderCommandConfig};
 
     cmds.map(|cmd| {
-        let mut text        = String::new();
-        let mut font_id     = 0u16;
+        let mut text    = String::new();
+        let mut font_id = 0u16;
         let mut font_sz = 0u16;
         let mut line_h  = 0u16;
         let mut img_id  = 0i32;
@@ -115,10 +142,10 @@ fn convert_commands<'a>(
             }
 
             RenderCommandConfig::Text(t) => {
-                text        = t.text.to_string();
-                font_id     = t.font_id;
-                font_sz     = t.font_size;
-                line_h      = t.line_height;
+                text    = t.text.to_string();
+                font_id = t.font_id;
+                font_sz = t.font_size;
+                line_h  = t.line_height;
                 (6, t.color, zero_radii.clone(), 0.0)
             }
 
@@ -131,35 +158,35 @@ fn convert_commands<'a>(
                 4,
                 clay_layout::Color::rgb(0.0, 0.0, 0.0),
                 zero_radii.clone(),
-                0.0
+                0.0,
             ),
             RenderCommandConfig::ScissorEnd() => (
                 5,
                 clay_layout::Color::rgb(0.0, 0.0, 0.0),
                 zero_radii.clone(),
-                0.0
+                0.0,
             ),
             _ => (
                 0,
                 clay_layout::Color::rgb(0.0, 0.0, 0.0),
                 zero_radii,
-                0.0
+                0.0,
             ),
         };
 
         RenderCmd {
-            x:         cmd.bounding_box.x,
-            y:         cmd.bounding_box.y,
-            w:         cmd.bounding_box.width,
-            h:         cmd.bounding_box.height,
-            r:         color.r / 255.0,
-            g:         color.g / 255.0,
-            b:         color.b / 255.0,
-            a:         color.a / 255.0,
-            rtl:       radii.top_left,
-            rtr:       radii.top_right,
-            rbl:       radii.bottom_left,
-            rbr:       radii.bottom_right,
+            x:        cmd.bounding_box.x,
+            y:        cmd.bounding_box.y,
+            w:        cmd.bounding_box.width,
+            h:        cmd.bounding_box.height,
+            r:        color.r / 255.0,
+            g:        color.g / 255.0,
+            b:        color.b / 255.0,
+            a:        color.a / 255.0,
+            rtl:      radii.top_left,
+            rtr:      radii.top_right,
+            rbl:      radii.bottom_left,
+            rbr:      radii.bottom_right,
             border_w,
             typ,
             text,
@@ -191,9 +218,14 @@ mod jni {
         }
 
         pub extern "jni" fn nativeRenderAndGetCommands(
-            inst: i64, width: i32, height: i32,
-            mouse_x: f32, mouse_y: f32, mouse_down: bool,
-            scroll_y: f32, delta_time: f32,
+            inst: i64,
+            width: i32,
+            height: i32,
+            mouse_x: f32,
+            mouse_y: f32,
+            mouse_down: bool,
+            scroll_y: f32,
+            delta_time: f32,
         ) -> Vec<RenderCmd> {
             let inst = unsafe { &mut *(inst as *mut Instance) };
             let screen_w = width as f32;
@@ -218,26 +250,26 @@ mod jni {
             inst.ui_state.update_scales();
 
             let scroll = &mut inst.ui_state.scroll;
-            if mouse_down && !scroll.dragging && !interacting {
-                if let (Some(handle_id), Some(scroll_id)) = (scroll.handle_id, scroll.container_id) {
+            if mouse_down && !scroll.drag && !interacting {
+                if let (Some(handle_id), Some(scroll_id)) = (scroll.handle_id, scroll.cont_id) {
                     if inst.clay.pointer_over(Id { id: handle_id }) {
                         if let Some(data) = inst.clay.scroll_container_data(Id { id: scroll_id }) {
-                            scroll.drag_origin   = inst.ui_state.mouse_pos;
-                            scroll.scroll_origin = unsafe { (*data.scrollPosition).into() };
-                            scroll.dragging      = true;
+                            scroll.drag_pos   = inst.ui_state.mouse;
+                            scroll.scroll_pos = unsafe { (*data.scrollPosition).into() };
+                            scroll.drag       = true;
                         }
                     }
                 }
             }
 
-            if scroll.dragging {
-                if let Some(scroll_id) = scroll.container_id {
+            if scroll.drag {
+                if let Some(scroll_id) = scroll.cont_id {
                     if let Some(data) = inst.clay.scroll_container_data(Id { id: scroll_id }) {
                         let ratio = data.contentDimensions.height
                                   / data.scrollContainerDimensions.height;
                         unsafe {
-                            (*data.scrollPosition).y = scroll.scroll_origin.y
-                                + (scroll.drag_origin.y - inst.ui_state.mouse_pos.y) * ratio;
+                            (*data.scrollPosition).y = scroll.scroll_pos.y
+                                + (scroll.drag_pos.y - inst.ui_state.mouse.y) * ratio;
                         }
                     }
                 }
@@ -245,23 +277,31 @@ mod jni {
 
             inst.clay.set_layout_dimensions(Dimensions::new(screen_w, screen_h));
             inst.clay.pointer_state(
-                inst.ui_state.mouse_pos,
-                mouse_down && !inst.ui_state.scroll.dragging && !interacting
+                inst.ui_state.mouse,
+                mouse_down && !inst.ui_state.scroll.drag && !interacting,
             );
             inst.clay.update_scroll_containers(true, Vector2::new(0.0, scroll_y), delta_time);
 
             let render_cmds = {
                 let mut clay = inst.clay.begin::<ui::ImageAsset, ()>();
-                ui::build_ui(&mut clay, &mut inst.ui_state);
+
+                let mut modules_guard = get_or_init_modules();
+                if let Some(ref mut modules) = *modules_guard {
+                    ui::build_ui_with_modules(&mut clay, &mut inst.ui_state, modules.all_mut());
+                } else {
+                    ui::build_ui(&mut clay, &mut inst.ui_state);
+                }
+                drop(modules_guard);
+
                 convert_commands(clay.end())
             };
 
-            if let Some(scroll_id) = inst.ui_state.scroll.container_id {
+            if let Some(scroll_id) = inst.ui_state.scroll.cont_id {
                 if let Some(data) = inst.clay.scroll_container_data(Id { id: scroll_id }) {
                     let offset = unsafe { *data.scrollPosition };
-                    inst.ui_state.scroll.offset_y      = offset.y;
-                    inst.ui_state.scroll.content_height = data.contentDimensions.height;
-                    inst.ui_state.scroll.view_height    = data.scrollContainerDimensions.height;
+                    inst.ui_state.scroll.off_y     = offset.y;
+                    inst.ui_state.scroll.content_h = data.contentDimensions.height;
+                    inst.ui_state.scroll.view_h    = data.scrollContainerDimensions.height;
                 }
             }
 
@@ -277,13 +317,20 @@ mod jni {
         }
 
         pub extern "jni" fn nativeGetImageCount() -> i32 {
-            ui::avatar_count() as i32
+            6
         }
 
         pub extern "jni" fn nativeGetImageData(img_id: i32) -> Box<[u8]> {
-            ui::avatar_bytes(img_id)
-                .map(|b| b.to_vec().into_boxed_slice())
-                .unwrap_or_default()
+            let svg: &[u8] = match img_id {
+                1 => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/combat.svg")),
+                2 => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/player.svg")),
+                3 => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/movement.svg")),
+                4 => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/render.svg")),
+                5 => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/world.svg")),
+                6 => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/misc.svg")),
+                _ => return Box::new([]),
+            };
+            svg.to_vec().into_boxed_slice()
         }
     }
 
@@ -304,5 +351,24 @@ mod jni {
                 modules.on_tick(&mc);
             }
         }
+
+        pub extern "jni" fn nativeOnRender3d<'env>(
+            env: &JNIEnv<'env>,
+            player: JObject<'env>,
+            world: JObject<'env>,
+            options: JObject<'env>,
+            _tick_delta: f32,
+        ) -> Vec<Render3Cmd> {
+            let mc = Minecraft::new(env, &player, &world, &options);
+            let mut cmds = Vec::new();
+
+            if let Some(ref mut modules) = *get_or_init_modules() {
+                let mut r = Render3d::new(&mut cmds);
+                modules.on_render3d(&mc, &mut r);
+            }
+
+            cmds
+        }
     }
+
 }

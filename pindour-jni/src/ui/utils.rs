@@ -1,59 +1,82 @@
 use clay_layout::{math::Dimensions, text::TextConfig};
-use fontdue::{Font, FontSettings};
-
-use super::FONT_BYTES;
 
 pub struct TextMeasurer {
-    font: Font,
+    avg_w: f32,
 }
 
 impl TextMeasurer {
-    pub fn new() -> Self {
-        let font = Font::from_bytes(FONT_BYTES, FontSettings::default())
-            .expect("Failed to load Roboto-Regular.ttf");
-        Self { font }
+    pub fn new(_font_bytes: &[u8]) -> Self {
+        Self { avg_w: 0.52 }
     }
 
-    pub fn measure(&mut self, text: &str, config: &TextConfig) -> Dimensions {
-        let font_size      = if config.font_size == 0 { 16 } else { config.font_size } as f32;
-        let letter_spacing = config.letter_spacing as f32;
-        let line_height    = if config.line_height == 0 {
-            font_size
+    pub fn measure(&self, text: &str, cfg: &TextConfig) -> Dimensions {
+        let font_sz = if cfg.font_size == 0 { 16.0 } else { cfg.font_size as f32 };
+        let line_h  = if cfg.line_height == 0 {
+            (font_sz * 1.2).ceil()
         } else {
-            config.line_height as f32
+            cfg.line_height as f32
         };
 
-        let mut max_width  = 0.0f32;
-        let mut line_width = 0.0f32;
-        let mut lines      = 1usize;
+        let len = text.len();
+        if len == 0 {
+            return Dimensions::new(0.0, 0.0);
+        }
 
-        for ch in text.chars() {
-            if ch == '\n' {
-                if line_width > max_width {
-                    max_width = line_width;
+        let base_w   = font_sz * self.avg_w;
+        let letter  = cfg.letter_spacing as f32;
+
+        let mut max_w  = 0.0f32;
+        let mut line_w = 0.0f32;
+        let mut lines  = 1usize;
+        let mut line_chars = 0usize;
+
+        for &byte in text.as_bytes() {
+            if byte == b'\n' {
+                if line_chars > 0 && letter > 0.0 {
+                    line_w -= letter;
                 }
-
-                line_width = 0.0;
+                max_w = max_w.max(line_w);
+                line_w = 0.0;
                 lines += 1;
-
+                line_chars = 0;
                 continue;
             }
 
-            let metrics = self.font.metrics(ch, font_size);
-            
-            line_width += metrics.advance_width;
-            if letter_spacing > 0.0 {
-                line_width += letter_spacing;
+            if byte < 0x20 || (byte >= 0x80 && byte < 0xC0) {
+                continue;
             }
+
+            let w = if byte == b' ' {
+                base_w * 0.5
+            } else if byte >= b'a' && byte <= b'z' {
+                match byte {
+                    b'i' | b'l' | b'j' | b't' | b'f' => base_w * 0.55,
+                    b'm' | b'w' => base_w * 1.5,
+                    _ => base_w,
+                }
+            } else if byte >= b'A' && byte <= b'Z' {
+                match byte {
+                    b'I' => base_w * 0.55,
+                    b'M' | b'W' => base_w * 1.5,
+                    _ => base_w * 1.15,
+                }
+            } else if byte >= b'0' && byte <= b'9' {
+                base_w
+            } else if byte >= 0xC0 {
+                base_w
+            } else {
+                base_w * 0.7
+            };
+
+            line_w += w + letter;
+            line_chars += 1;
         }
 
-        if line_width > 0.0 && letter_spacing > 0.0 {
-            line_width -= letter_spacing;
+        if line_chars > 0 && letter > 0.0 {
+            line_w -= letter;
         }
-        if line_width > max_width {
-            max_width = line_width;
-        }
+        max_w = max_w.max(line_w);
 
-        Dimensions::new(max_width, line_height * lines as f32)
+        Dimensions::new(max_w.ceil(), (line_h * lines as f32).ceil())
     }
 }
