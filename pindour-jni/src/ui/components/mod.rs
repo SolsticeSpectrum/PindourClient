@@ -1,8 +1,5 @@
-mod category;
-mod common;
-mod modules;
-mod settings;
-mod window;
-
-pub use category::category_sidebar;
-pub use window::window_frame_with_modules;
+pub mod toggle;
+pub mod slider;
+pub mod setting;
+pub mod module_row;
+pub mod sidebar;

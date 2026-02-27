@@ -7,12 +7,26 @@ import com.mojang.blaze3d.platform.cursor.CursorType;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.HashMap;
+
 import java.util.List;
 
 public class UiManager {
     
     private static UiManager instance;
     
+    // 0=arrow, 1=h-resize, 2=v-resize, 3=crosshair, 4=move
+    private static final int[] CURSOR_SHAPES = {
+        GLFW.GLFW_ARROW_CURSOR,
+        GLFW.GLFW_HRESIZE_CURSOR,
+        GLFW.GLFW_VRESIZE_CURSOR,
+        GLFW.GLFW_CROSSHAIR_CURSOR,
+        GLFW.GLFW_HAND_CURSOR,
+    };
+
+    private final HashMap<Integer, Long> cursorCache = new HashMap<>();
+    private int lastCursorType = -1;
+
     private UiBridge     bridge;
     private UiRenderer   renderer;
     private boolean      visible;
@@ -48,7 +62,13 @@ public class UiManager {
         if (mc != null && mc.getWindow() != null) {
             Window window = mc.getWindow();
             window.setAllowCursorChanges(!visible);
-            if (visible) window.selectCursor(CursorType.DEFAULT);
+            if (visible) {
+                window.selectCursor(CursorType.DEFAULT);
+            } else {
+                // Reset cursor to default when closing GUI
+                GLFW.glfwSetCursor(window.handle(), 0L);
+                lastCursorType = -1;
+            }
         }
     }
 
@@ -91,6 +111,16 @@ public class UiManager {
             mouseDown, scrollY, dt
         );
         if (!cmds.isEmpty()) renderer.render(cmds);
+
+        // Update cursor
+        int cursorType = bridge.getCursorType(mouseX, mouseY);
+        if (cursorType != lastCursorType) {
+            lastCursorType = cursorType;
+            long glfwCursor = cursorType == 0 ? 0L
+                : cursorCache.computeIfAbsent(cursorType, t ->
+                    GLFW.glfwCreateStandardCursor(CURSOR_SHAPES[t]));
+            GLFW.glfwSetCursor(window.handle(), glfwCursor);
+        }
     }
 
     public void destroy() {
@@ -104,8 +134,14 @@ public class UiManager {
         }
 
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getWindow() != null)
+        if (mc != null && mc.getWindow() != null) {
             mc.getWindow().setAllowCursorChanges(true);
+            GLFW.glfwSetCursor(mc.getWindow().handle(), 0L);
+        }
+
+        cursorCache.values().forEach(GLFW::glfwDestroyCursor);
+        cursorCache.clear();
+        lastCursorType = -1;
 
         lastNs = 0;
         scroll = 0.0f;

@@ -55,6 +55,12 @@ pub enum Setting {
         value: usize,
         options: &'static [&'static str],
     },
+    Dropdown {
+        name: &'static str,
+        description: &'static str,
+        value: usize,
+        options: &'static [&'static str],
+    },
 }
 
 impl Setting {
@@ -101,23 +107,34 @@ impl Setting {
         Setting::Enum { name, description, value: default, options }
     }
 
+    pub fn dropdown(
+        name: &'static str,
+        description: &'static str,
+        default: usize,
+        options: &'static [&'static str],
+    ) -> Self {
+        Setting::Dropdown { name, description, value: default, options }
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
-            Setting::Bool { name, .. }   => name,
-            Setting::Int { name, .. }    => name,
-            Setting::Float { name, .. }  => name,
-            Setting::String { name, .. } => name,
-            Setting::Enum { name, .. }   => name,
+            Setting::Bool { name, .. }      => name,
+            Setting::Int { name, .. }       => name,
+            Setting::Float { name, .. }     => name,
+            Setting::String { name, .. }    => name,
+            Setting::Enum { name, .. }      => name,
+            Setting::Dropdown { name, .. }  => name,
         }
     }
 
     pub fn description(&self) -> &'static str {
         match self {
-            Setting::Bool { description, .. }   => description,
-            Setting::Int { description, .. }    => description,
-            Setting::Float { description, .. }  => description,
-            Setting::String { description, .. } => description,
-            Setting::Enum { description, .. }   => description,
+            Setting::Bool { description, .. }      => description,
+            Setting::Int { description, .. }       => description,
+            Setting::Float { description, .. }     => description,
+            Setting::String { description, .. }    => description,
+            Setting::Enum { description, .. }      => description,
+            Setting::Dropdown { description, .. }  => description,
         }
     }
 
@@ -151,14 +168,16 @@ impl Setting {
 
     pub fn get_enum(&self) -> Option<usize> {
         match self {
-            Setting::Enum { value, .. } => Some(*value),
+            Setting::Enum { value, .. }     => Some(*value),
+            Setting::Dropdown { value, .. } => Some(*value),
             _ => None,
         }
     }
 
     pub fn get_enum_str(&self) -> Option<&'static str> {
         match self {
-            Setting::Enum { value, options, .. } => options.get(*value).copied(),
+            Setting::Enum { value, options, .. }     => options.get(*value).copied(),
+            Setting::Dropdown { value, options, .. } => options.get(*value).copied(),
             _ => None,
         }
     }
@@ -188,10 +207,20 @@ impl Setting {
     }
 
     pub fn set_enum(&mut self, new_value: usize) {
-        if let Setting::Enum { value, options, .. } = self {
-            if new_value < options.len() {
-                *value = new_value;
+        match self {
+            Setting::Enum { value, options, .. } => {
+                if new_value < options.len() { *value = new_value; }
             }
+            Setting::Dropdown { value, options, .. } => {
+                if new_value < options.len() { *value = new_value; }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn toggle_bool(&mut self) {
+        if let Setting::Bool { value, .. } = self {
+            *value = !*value;
         }
     }
 }

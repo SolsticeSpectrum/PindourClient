@@ -7,6 +7,4 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-clay-layout = "0.4"
-fontdue = "0.9"
 robusta_jni = "0.2.2"

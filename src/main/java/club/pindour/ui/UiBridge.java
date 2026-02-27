@@ -18,6 +18,7 @@ public class UiBridge {
     private static native byte[] nativeGetFontData();
     private static native int nativeGetImageCount();
     private static native byte[] nativeGetImageData(int imgId);
+    private static native int  nativeGetCursorType(long inst, float mouseX, float mouseY);
     private static native void nativeDestroy(long inst);
 
     public void init(int w, int h) {
@@ -43,6 +44,11 @@ public class UiBridge {
             nativeDestroy(inst);
             inst = -1;
         }
+    }
+
+    public int getCursorType(float mouseX, float mouseY) {
+        if (inst == -1) return 0;
+        return nativeGetCursorType(inst, mouseX, mouseY);
     }
 
     public static byte[] getFontData() {
