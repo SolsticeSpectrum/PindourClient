@@ -5,7 +5,7 @@ mod chunk;
 
 pub use input::Input;
 pub use player::Player;
-pub use world::World;
+pub use world::{World, EntityData};
 pub use chunk::Chunk;
 
 use robusta_jni::jni::{JNIEnv, objects::JObject, sys::jobject};

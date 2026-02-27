@@ -15,10 +15,10 @@ public class Renderer3d {
     private final RenderPipeline triPipe;
 
     public Renderer3d(RenderPipeline lines, RenderPipeline tris) {
-        this.lines = new MeshBuilder(lines);
-        this.tris = new MeshBuilder(tris);
+        this.lines    = new MeshBuilder(lines);
+        this.tris     = new MeshBuilder(tris);
         this.linePipe = lines;
-        this.triPipe = tris;
+        this.triPipe  = tris;
     }
 
     public void begin() {

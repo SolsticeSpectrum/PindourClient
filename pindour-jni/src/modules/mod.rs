@@ -1,14 +1,25 @@
 pub mod mc;
 pub mod movement;
 pub mod render;
-pub mod render3d;
 
 pub use mc::Minecraft;
 pub use movement::Fly;
-pub use render::SculkEsp;
-pub use render3d::{Color, Render3Cmd, Render3d};
+pub use render::{Esp, SculkEsp};
 
+use crate::events::{PacketReceiveEvent, PacketSendEvent, Render3dEvent, Render2dEvent, TickEvent};
+use crate::render::{Render3d, Render2d};
 use std::fmt::Debug;
+use std::sync::Mutex;
+
+static MODULES: Mutex<Option<Modules>> = Mutex::new(None);
+
+pub fn get_or_init() -> std::sync::MutexGuard<'static, Option<Modules>> {
+    let mut guard = MODULES.lock().unwrap();
+    if guard.is_none() {
+        *guard = Some(Modules::new());
+    }
+    guard
+}
 
 #[derive(Debug, Clone)]
 pub enum Setting {
@@ -250,8 +261,11 @@ pub trait Module: Debug + Send + Sync {
     fn on_disable(&mut self) {}
 
     fn update(&mut self, _mc: &Minecraft) {}
-    fn on_tick(&mut self, mc: &Minecraft);
-    fn on_render3d(&mut self, _mc: &Minecraft, _r: &mut Render3d) {}
+    fn on_tick(&mut self, event: &TickEvent);
+    fn on_render3d(&mut self, _event: &Render3dEvent, _r: &mut Render3d) {}
+    fn on_render2d(&mut self, _event: &Render2dEvent, _r: &mut Render2d) {}
+    fn on_packet_receive(&mut self, _event: &mut PacketReceiveEvent) {}
+    fn on_packet_send(&mut self, _event: &mut PacketSendEvent) {}
 }
 
 pub struct Modules {
@@ -267,6 +281,7 @@ impl Modules {
 
     fn init(&mut self) {
         self.register(Fly::new());
+        self.register(Esp::new());
         self.register(SculkEsp::new());
     }
 
@@ -297,21 +312,9 @@ impl Modules {
             .collect()
     }
 
-    pub fn on_tick(&mut self, mc: &Minecraft) {
+    pub fn update_all(&mut self, mc: &Minecraft) {
         for module in &mut self.modules {
             module.update(mc);
-
-            if module.is_enabled() {
-                module.on_tick(mc);
-            }
-        }
-    }
-
-    pub fn on_render3d(&mut self, mc: &Minecraft, r: &mut Render3d) {
-        for module in &mut self.modules {
-            if module.is_enabled() {
-                module.on_render3d(mc, r);
-            }
         }
     }
 

@@ -14,16 +14,11 @@ def os = System.getProperty('os.name').toLowerCase()
 def isWin = os.contains('win')
 def isMac = os.contains('mac')
 
-def lwjglNatives = isWin ? 'natives-windows' : (isMac ? 'natives-macos' : 'natives-linux')
 def nativeDir = isWin ? 'windows' : (isMac ? 'macos' : 'linux')
 def nativeLib = isWin ? 'pindour.dll' : (isMac ? 'libpindour.dylib' : 'libpindour.so')
 
 repositories {
     mavenCentral()
-    maven {
-        name = 'meteor-maven'
-        url = 'https://maven.meteordev.org/releases'
-    }
 }
 
 dependencies {
@@ -31,10 +26,11 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    implementation "org.lwjgl:lwjgl-nanovg:3.3.3"
-    runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:${lwjglNatives}"
+    implementation(include("org.lwjgl:lwjgl-nanovg:${project.lwjgl_version}"))
 
-    implementation "meteordevelopment:orbit:0.2.4"
+    ["windows", "linux", "macos"].each { String platform ->
+        runtimeOnly "org.lwjgl:lwjgl-nanovg:${project.lwjgl_version}:natives-${platform}"
+    }
 }
 
 processResources {

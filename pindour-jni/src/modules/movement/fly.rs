@@ -1,3 +1,4 @@
+use crate::events::TickEvent;
 use crate::modules::{Category, Minecraft, Module, Setting};
 
 #[derive(Debug)]
@@ -55,12 +56,12 @@ impl Module for Fly {
         self.prev_on = self.enabled;
     }
 
-    fn on_tick(&mut self, mc: &Minecraft) {
+    fn on_tick(&mut self, event: &TickEvent) {
         self.speed_val = self.speed();
         let speed = self.speed_val;
         let snap  = self.rot_snap();
 
-        let player = mc.player();
+        let player = event.mc.player();
         let age = player.get_age();
         let on_ground = player.is_on_ground();
         let yaw = player.get_yaw() as f64;
@@ -73,7 +74,7 @@ impl Module for Fly {
         let mut kick_vel = 0.0;
         if age % 20 == 0 {
             let by = (y - 0.069).floor() as i32;
-            let world = mc.world();
+            let world = event.mc.world();
             if world.is_block_replaceable(x.floor() as i32, by, z.floor() as i32)
                 && !world.is_block_liquid(x.floor() as i32, by, z.floor() as i32)
             {
@@ -92,7 +93,7 @@ impl Module for Fly {
         let strafe_x   = speed * strafe_rad.sin();
         let strafe_z   = speed * strafe_rad.cos();
 
-        let input = mc.input();
+        let input = event.mc.input();
 
         if input.jump()  { player.add_velocity(0.0,  speed, 0.0); }
         if input.sneak() { player.add_velocity(0.0, -speed, 0.0); }

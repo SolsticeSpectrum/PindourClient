@@ -2,6 +2,30 @@ use robusta_jni::jni::{JNIEnv, objects::{JObject, JValue}, sys::jobject};
 
 use super::Chunk;
 
+#[derive(Clone, Debug)]
+pub struct EntityData {
+    pub type_id:   u8,
+    pub x:         f64,
+    pub y:         f64,
+    pub z:         f64,
+    pub prev_x:    f64,
+    pub prev_y:    f64,
+    pub prev_z:    f64,
+    pub bb_width:  f32,
+    pub bb_height: f32,
+}
+
+impl EntityData {
+    pub fn lerp_pos(&self, t: f32) -> (f64, f64, f64) {
+        let t = t as f64;
+        (
+            self.prev_x + (self.x - self.prev_x) * t,
+            self.prev_y + (self.y - self.prev_y) * t,
+            self.prev_z + (self.z - self.prev_z) * t,
+        )
+    }
+}
+
 pub struct World<'a> {
     env: &'a JNIEnv<'a>,
     obj: JObject<'a>,
@@ -353,5 +377,45 @@ impl<'a> World<'a> {
         self.env.call_method(state, "liquid", "()Z", &[])
             .and_then(|v| v.z())
             .unwrap_or(false)
+    }
+
+    pub fn entities(&self) -> Vec<EntityData> {
+        let buf = match self.env.call_static_method(
+            "club/pindour/world/WorldUtils",
+            "getEntityData",
+            "()[B",
+            &[],
+        ).and_then(|v| v.l()) {
+            Ok(arr) => arr,
+            Err(_) => return Vec::new(),
+        };
+
+        let bytes = match self.env.convert_byte_array(buf.into_inner()) {
+            Ok(b) => b,
+            Err(_) => return Vec::new(),
+        };
+
+        const STRIDE: usize = 64;
+        let count = bytes.len() / STRIDE;
+        let mut out = Vec::with_capacity(count);
+
+        for i in 0..count {
+            let off = i * STRIDE;
+            let type_id = bytes[off];
+
+            let x      = f64::from_le_bytes(bytes[off + 8..off + 16].try_into().unwrap());
+            let y      = f64::from_le_bytes(bytes[off + 16..off + 24].try_into().unwrap());
+            let z      = f64::from_le_bytes(bytes[off + 24..off + 32].try_into().unwrap());
+            let prev_x = f64::from_le_bytes(bytes[off + 32..off + 40].try_into().unwrap());
+            let prev_y = f64::from_le_bytes(bytes[off + 40..off + 48].try_into().unwrap());
+            let prev_z = f64::from_le_bytes(bytes[off + 48..off + 56].try_into().unwrap());
+
+            let bb_width  = f32::from_le_bytes(bytes[off + 56..off + 60].try_into().unwrap());
+            let bb_height = f32::from_le_bytes(bytes[off + 60..off + 64].try_into().unwrap());
+
+            out.push(EntityData { type_id, x, y, z, prev_x, prev_y, prev_z, bb_width, bb_height });
+        }
+
+        out
     }
 }

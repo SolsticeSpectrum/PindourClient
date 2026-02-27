@@ -2,8 +2,9 @@ use std::collections::HashSet;
 
 use robusta_jni::jni::objects::JObject;
 
+use crate::events::{Render3dEvent, TickEvent};
 use crate::modules::{Category, Minecraft, Module, Setting};
-use crate::modules::render3d::{Color, Render3d};
+use crate::render::{Color, Render3d};
 
 const SCAN_INTERVAL: i32 = 60;
 const BLOCKS_PER_TICK: usize = 512;
@@ -355,25 +356,25 @@ impl Module for SculkEsp {
         self.scan = None;
     }
 
-    fn on_tick(&mut self, mc: &Minecraft) {
+    fn on_tick(&mut self, event: &TickEvent) {
         self.tick = self.tick.wrapping_add(1);
 
         if self.scan.is_some() {
-            self.cont_scan(mc);
+            self.cont_scan(event.mc);
             return;
         }
 
         if self.tick % SCAN_INTERVAL == 0 {
-            self.start_scan(mc);
-            self.cont_scan(mc);
+            self.start_scan(event.mc);
+            self.cont_scan(event.mc);
         }
     }
 
-    fn on_render3d(&mut self, mc: &Minecraft, r: &mut Render3d) {
+    fn on_render3d(&mut self, event: &Render3dEvent, r: &mut Render3d) {
         let color = Color::rgba(255, 255, 255, 100);
         let radius = self.radius();
         let r2 = radius * radius;
-        let (px, py, pz) = mc.player().get_pos();
+        let (px, py, pz) = event.mc.player().get_pos();
         let px = px.floor() as i32;
         let py = py.floor() as i32;
         let pz = pz.floor() as i32;

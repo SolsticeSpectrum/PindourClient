@@ -1,6 +1,5 @@
 package club.pindour.ui;
 
-import club.pindour.ui.bridge.NativeBridge;
 import club.pindour.ui.render.UiRenderer;
 
 import com.mojang.blaze3d.platform.Window;
@@ -14,7 +13,7 @@ public class UiManager {
     
     private static UiManager instance;
     
-    private NativeBridge bridge;
+    private UiBridge     bridge;
     private UiRenderer   renderer;
     private boolean      visible;
     private boolean      init;
@@ -35,7 +34,7 @@ public class UiManager {
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
 
-        bridge = new NativeBridge();
+        bridge = new UiBridge();
         bridge.init(w, h);
 
         renderer = new UiRenderer();

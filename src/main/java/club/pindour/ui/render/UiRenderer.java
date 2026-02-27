@@ -1,7 +1,7 @@
 package club.pindour.ui.render;
 
 import club.pindour.ui.RenderCmd;
-import club.pindour.ui.bridge.NativeBridge;
+import club.pindour.ui.UiBridge;
 
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
@@ -123,14 +123,14 @@ public class UiRenderer {
         if (!fontHandles.containsKey(0)) loadFont(0);
 
         if (imgHandles.isEmpty()) {
-            int count = NativeBridge.getImageCount();
+            int count = UiBridge.getImageCount();
             for (int i = 0; i < count; i++)
                 loadImage(i + 1);
         }
     }
 
     private void loadFont(int fontId) {
-        byte[] data = NativeBridge.getFontData();
+        byte[] data = UiBridge.getFontData();
         if (data == null || data.length == 0)
             throw new IllegalStateException("Font data not available from native");
 
@@ -145,7 +145,7 @@ public class UiRenderer {
     }
 
     private void loadImage(int imgId) {
-        byte[] data = NativeBridge.getImageData(imgId);
+        byte[] data = UiBridge.getImageData(imgId);
         if (data == null || data.length == 0) return;
 
         boolean isSvg = false;
@@ -344,10 +344,10 @@ public class UiRenderer {
             blendEqRgb    = glGetInteger(GL_BLEND_EQUATION_RGB);
             blendEqAlpha  = glGetInteger(GL_BLEND_EQUATION_ALPHA);
 
-            blend       = glIsEnabled(GL_BLEND);
-            cull        = glIsEnabled(GL_CULL_FACE);
-            depth       = glIsEnabled(GL_DEPTH_TEST);
-            scissorTest = glIsEnabled(GL_SCISSOR_TEST);
+            blend         = glIsEnabled(GL_BLEND);
+            cull          = glIsEnabled(GL_CULL_FACE);
+            depth         = glIsEnabled(GL_DEPTH_TEST);
+            scissorTest   = glIsEnabled(GL_SCISSOR_TEST);
 
             depthMaskBuf.clear();
             glGetBooleanv(GL_DEPTH_WRITEMASK, depthMaskBuf);
