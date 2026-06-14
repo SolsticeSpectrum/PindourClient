@@ -28,7 +28,7 @@ impl Esp {
         Self {
             enabled: false,
             settings: vec![
-                Setting::enum_setting("Mode", "Render mode", 0, &["3D", "2D"]),
+                Setting::dropdown("Mode", "Render mode", 0, &["3D", "2D"]),
                 Setting::bool("Sheep",   "Show sheep",    true),
                 Setting::bool("Pig",     "Show pigs",     true),
                 Setting::bool("Creeper", "Show creepers",  true),
