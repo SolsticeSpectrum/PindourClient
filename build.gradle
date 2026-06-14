@@ -43,6 +43,11 @@ processResources {
 
 loom {
     accessWidenerPath = file('src/main/resources/pindour-client.accesswidener')
+    runs {
+        client {
+            vmArgs '-XX:ErrorFile=run/hs_err_latest.log'
+        }
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -62,13 +67,18 @@ jar {
     }
 }
 
-task rustBuild(type: Exec) {
-    workingDir 'pindour-jni'
-    commandLine 'cargo', 'build', '--release'
+task cmakeConfigure(type: Exec) {
+    workingDir 'vgui-jni'
+    commandLine 'cmake', '-B', 'build'
 }
 
-task copyNative(type: Copy, dependsOn: rustBuild) {
-    from "pindour-jni/target/release/${nativeLib}"
+task cmakeBuild(type: Exec, dependsOn: cmakeConfigure) {
+    workingDir 'vgui-jni'
+    commandLine 'cmake', '--build', 'build', '-j' + Runtime.runtime.availableProcessors()
+}
+
+task copyNative(type: Copy, dependsOn: cmakeBuild) {
+    from "vgui-jni/build/${nativeLib}"
     into "src/main/resources/natives/${nativeDir}"
 }
 

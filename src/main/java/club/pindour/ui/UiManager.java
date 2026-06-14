@@ -15,7 +15,7 @@ public class UiManager {
     
     private UiBridge     bridge;
     private UiRenderer   renderer;
-    private boolean      visible;
+    private boolean      visible = true;  // auto-open for dev
     private boolean      init;
     private float        scroll;
     private long         lastNs;
@@ -90,7 +90,7 @@ public class UiManager {
             width, height, mouseX, mouseY,
             mouseDown, scrollY, dt
         );
-        if (!cmds.isEmpty()) renderer.render(cmds);
+        if (cmds != null && !cmds.isEmpty()) renderer.render(cmds);
     }
 
     public void destroy() {

@@ -36,6 +36,8 @@ public class UiRenderer {
     private static final int CMD_SCISSOR_START = 4;
     private static final int CMD_SCISSOR_END   = 5;
     private static final int CMD_TEXT          = 6;
+    private static final int CMD_LINE          = 7;
+    private static final int CMD_TEXTURED_RECT = 8;
 
     private long           vg;
     private final NVGColor nvgColor = NVGColor.create();
@@ -89,6 +91,8 @@ public class UiRenderer {
                         depth--;
                     }
                     break;
+                case CMD_LINE:      renderLine(c);          break;
+                case CMD_TEXTURED_RECT: renderImage(c);     break;
             }
         }
 
@@ -130,9 +134,24 @@ public class UiRenderer {
     }
 
     private void loadFont(int fontId) {
-        byte[] data = UiBridge.getFontData();
+        // Load Tahoma from classpath (Valve's VGUI2 default font)
+        byte[] data = null;
+        try {
+            java.io.InputStream is = UiRenderer.class.getResourceAsStream("/fonts/tahoma.ttf");
+            if (is != null) {
+                data = is.readAllBytes();
+                is.close();
+            }
+        } catch (Exception e) {
+            // fallback to native
+        }
+
+        // Fallback: try getting font from native side
         if (data == null || data.length == 0)
-            throw new IllegalStateException("Font data not available from native");
+            data = UiBridge.getFontData();
+
+        if (data == null || data.length == 0)
+            throw new IllegalStateException("Font data not available (no tahoma.ttf in resources, no native font)");
 
         ByteBuffer buffer = toDirectBuffer(data);
         fontBuffs.put(fontId, buffer);
@@ -232,6 +251,16 @@ public class UiRenderer {
         imgBuffs.put(imgId * 1000 + imgCache.size(), pixels);
 
         return handle;
+    }
+
+    private void renderLine(RenderCmd c) {
+        // CMD_LINE: x,y = start, w,h = end (overloaded for line endpoint)
+        nvgBeginPath(vg);
+        nvgMoveTo(vg, c.x, c.y);
+        nvgLineTo(vg, c.w, c.h);
+        nvgStrokeColor(vg, nvgRGBAf(c.r, c.g, c.b, c.a, nvgColor));
+        nvgStrokeWidth(vg, 1.0f);
+        nvgStroke(vg);
     }
 
     private void renderRectangle(RenderCmd c) {
